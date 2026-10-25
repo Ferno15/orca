@@ -1,0 +1,85 @@
+"""Parser de la salida XML de Nmap (-oX) para ORCA."""
+
+import xml.etree.ElementTree as ET
+
+SOURCE = "nmap"
+
+
+def _get_address(host_el, addrtype):
+    # Devuelve la dirección del tipo indicado (ipv4, mac...) o None si no existe
+    for addr in host_el.findall("address"):
+        if addr.get("addrtype") == addrtype:
+            return addr.get("addr")
+    return None
+
+
+def _get_hostname(host_el):
+    # Primer <hostname> dentro de <hostnames>, o None
+    hostname_el = host_el.find("hostnames/hostname")
+    return hostname_el.get("name") if hostname_el is not None else None
+
+
+def _get_os(host_el):
+    # Nombre del <osmatch> con mayor accuracy, o None si no hay ninguno
+    matches = host_el.findall("os/osmatch")
+    if not matches:
+        return None
+    best = max(matches, key=lambda m: int(m.get("accuracy") or 0))
+    return best.get("name")
+
+
+def _save_ports(host_el, db, host_id):
+    # Inserta cada puerto del host y, si lo tiene, su servicio
+    for port_el in host_el.findall("ports/port"):
+        state_el = port_el.find("state")
+        state = state_el.get("state") if state_el is not None else None
+
+        port_id = db.add_port(
+            host_id,
+            int(port_el.get("portid")),
+            protocol=port_el.get("protocol"),
+            state=state,
+            source=SOURCE,
+        )
+
+        service_el = port_el.find("service")
+        if service_el is not None:
+            db.add_service(
+                port_id,
+                name=service_el.get("name"),
+                product=service_el.get("product"),
+                version=service_el.get("version"),
+                extrainfo=service_el.get("extrainfo"),
+                source=SOURCE,
+            )
+
+
+def parse_nmap_xml(xml_path, db, project_id):
+    # Recorre los hosts del XML, guarda los que están "up" y devuelve cuántos se guardaron
+    root = ET.parse(xml_path).getroot()
+    saved = 0
+
+    for host_el in root.findall("host"):
+        # Ignora por completo los hosts que no están "up"
+        status_el = host_el.find("status")
+        if status_el is None or status_el.get("state") != "up":
+            continue
+
+        # La columna ip es NOT NULL: sin dirección IPv4 no se puede guardar el host
+        ip = _get_address(host_el, "ipv4")
+        if ip is None:
+            continue
+
+        host_id = db.add_host(
+            project_id,
+            ip,
+            hostname=_get_hostname(host_el),
+            mac=_get_address(host_el, "mac"),
+            os=_get_os(host_el),
+            status="up",
+            source=SOURCE,
+        )
+        _save_ports(host_el, db, host_id)
+        saved += 1
+
+    return saved
