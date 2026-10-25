@@ -1,0 +1,60 @@
+-- Esquema de base de datos de ORCA (SQLite)
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS project (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    target      TEXT NOT NULL,
+    description TEXT,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS host (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id  INTEGER NOT NULL,
+    ip          TEXT NOT NULL,
+    hostname    TEXT,
+    mac         TEXT,
+    os          TEXT,
+    status      TEXT,
+    source      TEXT,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE TABLE IF NOT EXISTS port (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    host_id     INTEGER NOT NULL,
+    number      INTEGER NOT NULL,
+    protocol    TEXT,
+    state       TEXT,
+    source      TEXT,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (host_id) REFERENCES host(id)
+);
+
+CREATE TABLE IF NOT EXISTS service (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    port_id     INTEGER NOT NULL,
+    name        TEXT,
+    product     TEXT,
+    version     TEXT,
+    extrainfo   TEXT,
+    source      TEXT,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (port_id) REFERENCES port(id)
+);
+
+CREATE TABLE IF NOT EXISTS finding (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    host_id     INTEGER NOT NULL,
+    service_id  INTEGER,
+    title       TEXT,
+    description TEXT,
+    severity    TEXT,
+    source      TEXT,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (host_id) REFERENCES host(id),
+    FOREIGN KEY (service_id) REFERENCES service(id)
+);
