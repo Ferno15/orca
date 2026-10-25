@@ -1,0 +1,91 @@
+"""Capa de acceso a la base de datos SQLite de ORCA."""
+
+import sqlite3
+from pathlib import Path
+
+# Ruta al esquema, relativa a la ubicación de este archivo
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+
+
+class Database:
+    def __init__(self, db_path):
+        # Abre la conexión y permite acceder a las columnas por nombre
+        self.conn = sqlite3.connect(db_path)
+        self.conn.row_factory = sqlite3.Row
+        # SQLite solo aplica las claves foráneas si se activan en cada conexión
+        self.conn.execute("PRAGMA foreign_keys = ON")
+
+    def init_db(self):
+        # Crea las tablas a partir de schema.sql
+        with open(SCHEMA_PATH, encoding="utf-8") as f:
+            self.conn.executescript(f.read())
+        self.conn.commit()
+
+    def close(self):
+        self.conn.close()
+
+    def _insert(self, query, params):
+        # Ejecuta una inserción parametrizada, confirma y devuelve el id creado
+        cursor = self.conn.execute(query, params)
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def _fetch_all(self, query, params=()):
+        # Ejecuta una consulta parametrizada y devuelve todas las filas
+        return self.conn.execute(query, params).fetchall()
+
+    # --- Inserciones ---
+
+    def add_project(self, name, target, description=None):
+        return self._insert(
+            "INSERT INTO project (name, target, description) VALUES (?, ?, ?)",
+            (name, target, description),
+        )
+
+    def add_host(self, project_id, ip, hostname=None, mac=None, os=None,
+                 status=None, source=None):
+        return self._insert(
+            "INSERT INTO host (project_id, ip, hostname, mac, os, status, source) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (project_id, ip, hostname, mac, os, status, source),
+        )
+
+    def add_port(self, host_id, number, protocol=None, state=None, source=None):
+        return self._insert(
+            "INSERT INTO port (host_id, number, protocol, state, source) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (host_id, number, protocol, state, source),
+        )
+
+    def add_service(self, port_id, name=None, product=None, version=None,
+                    extrainfo=None, source=None):
+        return self._insert(
+            "INSERT INTO service (port_id, name, product, version, extrainfo, source) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (port_id, name, product, version, extrainfo, source),
+        )
+
+    def add_finding(self, host_id, service_id=None, title=None, description=None,
+                    severity=None, source=None):
+        return self._insert(
+            "INSERT INTO finding (host_id, service_id, title, description, severity, source) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (host_id, service_id, title, description, severity, source),
+        )
+
+    # --- Consultas ---
+
+    def get_projects(self):
+        return self._fetch_all("SELECT * FROM project")
+
+    def get_hosts(self, project_id):
+        return self._fetch_all("SELECT * FROM host WHERE project_id = ?", (project_id,))
+
+    def get_ports(self, host_id):
+        return self._fetch_all("SELECT * FROM port WHERE host_id = ?", (host_id,))
+
+    def get_services(self, port_id):
+        return self._fetch_all("SELECT * FROM service WHERE port_id = ?", (port_id,))
+
+    def get_findings(self, host_id):
+        return self._fetch_all("SELECT * FROM finding WHERE host_id = ?", (host_id,))
