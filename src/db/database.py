@@ -42,12 +42,18 @@ class Database:
             (name, target, description),
         )
 
-    def add_host(self, project_id, ip, hostname=None, mac=None, os=None,
+    def add_scan(self, project_id, type, nmap_args=None):
+        return self._insert(
+            "INSERT INTO scan (project_id, type, nmap_args) VALUES (?, ?, ?)",
+            (project_id, type, nmap_args),
+        )
+
+    def add_host(self, scan_id, ip, hostname=None, mac=None, os=None,
                  status=None, source=None):
         return self._insert(
-            "INSERT INTO host (project_id, ip, hostname, mac, os, status, source) "
+            "INSERT INTO host (scan_id, ip, hostname, mac, os, status, source) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (project_id, ip, hostname, mac, os, status, source),
+            (scan_id, ip, hostname, mac, os, status, source),
         )
 
     def add_port(self, host_id, number, protocol=None, state=None, source=None):
@@ -78,8 +84,15 @@ class Database:
     def get_projects(self):
         return self._fetch_all("SELECT * FROM project")
 
-    def get_hosts(self, project_id):
-        return self._fetch_all("SELECT * FROM host WHERE project_id = ?", (project_id,))
+    def get_scans(self, project_id):
+        # Del más antiguo al más reciente; el id desempata escaneos del mismo segundo
+        return self._fetch_all(
+            "SELECT * FROM scan WHERE project_id = ? ORDER BY created_at, id",
+            (project_id,),
+        )
+
+    def get_hosts(self, scan_id):
+        return self._fetch_all("SELECT * FROM host WHERE scan_id = ?", (scan_id,))
 
     def get_ports(self, host_id):
         return self._fetch_all("SELECT * FROM port WHERE host_id = ?", (host_id,))

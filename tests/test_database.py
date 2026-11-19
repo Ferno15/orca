@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from src.db.database import Database
@@ -10,6 +12,12 @@ def db():
     database.init_db()
     yield database
     database.close()
+
+
+def _new_scan(db):
+    # Crea un proyecto con un escaneo completo y devuelve el id del escaneo
+    project_id = db.add_project("Auditoría", "10.0.0.0/24")
+    return db.add_scan(project_id, "completo")
 
 
 def test_add_project_and_get_projects(db):
@@ -26,12 +34,22 @@ def test_add_project_and_get_projects(db):
     assert projects[0]["target"] == "10.0.0.0/24"
 
 
+def test_add_scan_rejects_invalid_type(db):
+    # add_scan solo admite los tipos 'completo' y 'ligero' (CHECK del schema)
+    project_id = db.add_project("Auditoría", "10.0.0.0/24")
+
+    with pytest.raises(sqlite3.IntegrityError):
+        db.add_scan(project_id, "rapido")
+
+    assert db.get_scans(project_id) == []
+
+
 def test_add_host_and_get_hosts(db):
     # get_hosts devuelve el host con su IP y los opcionales no pasados a None
-    project_id = db.add_project("Auditoría", "10.0.0.0/24")
-    host_id = db.add_host(project_id, "10.0.0.5")
+    scan_id = _new_scan(db)
+    host_id = db.add_host(scan_id, "10.0.0.5")
 
-    hosts = db.get_hosts(project_id)
+    hosts = db.get_hosts(scan_id)
     assert len(hosts) == 1
     host = hosts[0]
     assert host["id"] == host_id
@@ -42,8 +60,7 @@ def test_add_host_and_get_hosts(db):
 
 def test_add_port_and_get_ports(db):
     # get_ports devuelve el puerto con el mismo número y protocolo
-    project_id = db.add_project("Auditoría", "10.0.0.0/24")
-    host_id = db.add_host(project_id, "10.0.0.5")
+    host_id = db.add_host(_new_scan(db), "10.0.0.5")
     port_id = db.add_port(host_id, 22, protocol="tcp")
 
     ports = db.get_ports(host_id)
@@ -55,8 +72,7 @@ def test_add_port_and_get_ports(db):
 
 def test_add_service_and_get_services(db):
     # get_services devuelve el servicio con el mismo nombre y versión
-    project_id = db.add_project("Auditoría", "10.0.0.0/24")
-    host_id = db.add_host(project_id, "10.0.0.5")
+    host_id = db.add_host(_new_scan(db), "10.0.0.5")
     port_id = db.add_port(host_id, 22, protocol="tcp")
     service_id = db.add_service(port_id, name="ssh", version="8.9")
 

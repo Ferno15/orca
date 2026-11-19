@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 
-# Proyecto de auditoría: agrupa todos los hosts analizados sobre un objetivo.
+# Auditoría sobre un objetivo; agrupa sus escaneos.
 @dataclass
 class Project:
     name: str
@@ -12,10 +12,20 @@ class Project:
     created_at: Optional[str] = None
 
 
-# Equipo descubierto dentro de un proyecto (identificado por su IP).
+# Escaneo de un proyecto: cada ejecución de Nmap guarda su propia "foto" de hosts.
+@dataclass
+class Scan:
+    project_id: int
+    type: str
+    id: Optional[int] = None
+    nmap_args: Optional[str] = None
+    created_at: Optional[str] = None
+
+
+# Equipo descubierto en un escaneo (identificado por su IP).
 @dataclass
 class Host:
-    project_id: int
+    scan_id: int
     ip: str
     id: Optional[int] = None
     hostname: Optional[str] = None

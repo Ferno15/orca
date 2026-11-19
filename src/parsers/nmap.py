@@ -54,10 +54,12 @@ def _save_ports(host_el, db, host_id):
             )
 
 
-def parse_nmap_xml(xml_path, db, project_id):
-    # Recorre los hosts del XML, guarda los que están "up" y devuelve cuántos se guardaron
+def parse_nmap_xml(xml_path, db, project_id, scan_type="completo"):
+    # Crea un escaneo, guarda en él los hosts "up" del XML y devuelve el id del escaneo
     root = ET.parse(xml_path).getroot()
-    saved = 0
+
+    # Los argumentos de Nmap vienen en el atributo "args" de <nmaprun>
+    scan_id = db.add_scan(project_id, scan_type, nmap_args=root.get("args"))
 
     for host_el in root.findall("host"):
         # Ignora por completo los hosts que no están "up"
@@ -71,7 +73,7 @@ def parse_nmap_xml(xml_path, db, project_id):
             continue
 
         host_id = db.add_host(
-            project_id,
+            scan_id,
             ip,
             hostname=_get_hostname(host_el),
             mac=_get_address(host_el, "mac"),
@@ -80,6 +82,5 @@ def parse_nmap_xml(xml_path, db, project_id):
             source=SOURCE,
         )
         _save_ports(host_el, db, host_id)
-        saved += 1
 
-    return saved
+    return scan_id

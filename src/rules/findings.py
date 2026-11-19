@@ -59,12 +59,12 @@ def _match_rule(service, port):
     return (name, rule) if rule else (None, None)
 
 
-def generate_findings(db, project_id):
-    # Recorre hosts, puertos y servicios del proyecto y crea un hallazgo por cada servicio inseguro
+def generate_findings(db, scan_id):
+    # Recorre hosts, puertos y servicios del escaneo y crea un hallazgo por cada servicio inseguro
     created = 0
     seen_services = set()
 
-    for host in db.get_hosts(project_id):
+    for host in db.get_hosts(scan_id):
         for port in db.get_ports(host["id"]):
             for service in db.get_services(port["id"]):
                 # Evita duplicados para un mismo servicio en esta ejecución

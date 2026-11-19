@@ -10,9 +10,18 @@ CREATE TABLE IF NOT EXISTS project (
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS host (
+CREATE TABLE IF NOT EXISTS scan (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id  INTEGER NOT NULL,
+    type        TEXT NOT NULL CHECK (type IN ('completo', 'ligero')),
+    nmap_args   TEXT,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE TABLE IF NOT EXISTS host (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    scan_id     INTEGER NOT NULL,
     ip          TEXT NOT NULL,
     hostname    TEXT,
     mac         TEXT,
@@ -20,7 +29,7 @@ CREATE TABLE IF NOT EXISTS host (
     status      TEXT,
     source      TEXT,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (project_id) REFERENCES project(id)
+    FOREIGN KEY (scan_id) REFERENCES scan(id)
 );
 
 CREATE TABLE IF NOT EXISTS port (
