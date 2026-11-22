@@ -16,6 +16,19 @@
         </select>
       </label>
 
+      {# Vuelve a consultar Exploit-DB, KEV y EPSS para este escaneo sin volver a escanear #}
+      <div class="refresh-intel">
+        <button type="button" class="btn btn-ghost"
+                hx-post="{{ base_url }}/refresh" hx-vals='{"tab": "{{ tab }}"}'
+                hx-include="#ranking-filters" hx-target="#scan-results" hx-swap="outerHTML"
+                hx-indicator="#refresh-indicator" hx-disabled-elt="this">
+          Actualizar inteligencia
+        </button>
+        <span id="refresh-indicator" class="htmx-indicator updating" role="status">
+          <span class="spinner" aria-hidden="true"></span> Actualizando…
+        </span>
+      </div>
+
       <nav class="tabs" role="tablist" aria-label="Resultados del escaneo">
         {% for key, label in tabs.items() %}
           <button type="button" role="tab" class="tab{% if key == tab %} is-active{% endif %}"
@@ -26,6 +39,26 @@
         {% endfor %}
       </nav>
     </div>
+
+    {% if refresh_result %}
+      <div class="refresh-result" role="status">
+        {% if refresh_result.new_kev or refresh_result.new_exploits or refresh_result.epss_updated %}
+          <p class="status-line">Inteligencia actualizada</p>
+          <ul class="refresh-changes">
+            {% if refresh_result.new_kev %}
+              <li>Han entrado en KEV: {% for cve in refresh_result.new_kev %}<strong class="mono">{{ cve }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+            {% endif %}
+            {% if refresh_result.new_exploits %}<li>Exploits nuevos: {{ refresh_result.new_exploits }}</li>{% endif %}
+            {% if refresh_result.epss_updated %}<li>Findings con EPSS actualizado: {{ refresh_result.epss_updated }}</li>{% endif %}
+          </ul>
+        {% else %}
+          <p class="status-line">Sin cambios en la inteligencia</p>
+        {% endif %}
+        {% for source in refresh_result.missing_sources %}
+          <p class="status-warning">Sin datos de {{ source_labels.get(source, source) }}: actualízalos en <a href="/sources">Fuentes de datos</a></p>
+        {% endfor %}
+      </div>
+    {% endif %}
 
     <div id="tab-content" class="tab-content" role="tabpanel">
       {% if tab == 'ranking' %}

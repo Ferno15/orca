@@ -1,0 +1,60 @@
+{% set message = messages.get(source.key) %}
+<article id="source-{{ source.key }}" class="card source-card{% if source.stale %} is-stale{% endif %}">
+  <header class="card-header">
+    <h2 class="card-title">{{ source.name }}</h2>
+    <p class="card-description">{{ source.description }}</p>
+  </header>
+
+  {% if source.exists %}
+    <dl class="detail-list source-status">
+      <dt>Copia local</dt>
+      <dd>
+        Sí
+        {% if source.stale %}<span class="chip chip-stale">Desactualizada</span>{% else %}<span class="chip chip-fresh">Al día</span>{% endif %}
+      </dd>
+      <dt>Descargada</dt>
+      <dd>{{ source.downloaded_at.strftime('%d/%m/%Y %H:%M') }}</dd>
+      <dt>Antigüedad</dt>
+      <dd>{% if source.age_days == 0 %}Hoy{% elif source.age_days == 1 %}1 día{% else %}{{ source.age_days }} días{% endif %}</dd>
+      <dt>Tamaño</dt>
+      <dd>{{ source.size | filesizeformat }}</dd>
+
+      {% if source.details.error %}
+        <dt>Detalles</dt>
+        <dd class="source-error">{{ source.details.error }}</dd>
+      {% elif source.key == 'kev' %}
+        <dt>Versión del catálogo</dt>
+        <dd class="source-detail">{{ source.details.catalog_version or '—' }}</dd>
+        <dt>Publicado</dt>
+        <dd>{{ source.details.date_released or '—' }}</dd>
+        <dt>Entradas</dt>
+        <dd>{{ source.details.count if source.details.count is not none else '—' }}</dd>
+      {% elif source.key == 'epss' %}
+        <dt>Modelo</dt>
+        <dd class="source-detail">{{ source.details.model_version or '—' }}</dd>
+        <dt>Fecha de las puntuaciones</dt>
+        <dd>{{ source.details.score_date or '—' }}</dd>
+      {% elif source.key == 'exploit-db' %}
+        <dt>Exploits</dt>
+        <dd class="source-detail">{{ source.details.exploit_count if source.details.exploit_count is not none else '—' }}</dd>
+      {% endif %}
+    </dl>
+  {% else %}
+    <p class="source-missing"><span class="chip chip-stale">Sin copia local</span> Todavía no se ha descargado.</p>
+  {% endif %}
+
+  {% if message %}
+    <p class="source-message {{ 'is-ok' if message.ok else 'is-error' }}" role="status">{{ message.text }}</p>
+  {% endif %}
+
+  <div class="source-actions">
+    <button type="button" class="btn btn-ghost"
+            hx-post="/sources/{{ source.key }}/update" hx-target="#source-{{ source.key }}" hx-swap="outerHTML"
+            hx-indicator="#source-{{ source.key }}-indicator" hx-disabled-elt="this">
+      Actualizar
+    </button>
+    <span id="source-{{ source.key }}-indicator" class="htmx-indicator updating" role="status">
+      <span class="spinner" aria-hidden="true"></span> Actualizando…
+    </span>
+  </div>
+</article>

@@ -707,3 +707,64 @@ input:disabled { cursor: not-allowed; }
   border-left: 3px solid var(--verified);
   background: rgba(63, 178, 127, 0.12);
 }
+
+/* --- Cerrar ORCA --- */
+
+.btn-shutdown { margin-left: auto; padding: 6px 12px; font-size: 13px; }
+.btn-shutdown:hover { color: var(--critical); border-color: var(--critical); }
+
+/* --- Indicador "Actualizando…" (HTMX lo muestra durante la petición) --- */
+
+.updating {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.btn:disabled { opacity: 0.6; cursor: progress; }
+
+/* --- Fuentes de datos --- */
+
+.update-all { display: flex; align-items: center; gap: 12px; }
+
+.source-card.is-stale { border-color: rgba(230, 192, 67, 0.45); }
+
+.chip-stale { background: rgba(230, 192, 67, 0.16); color: var(--medium); border: 1px solid rgba(230, 192, 67, 0.5); }
+.chip-fresh { background: rgba(63, 178, 127, 0.16); color: var(--verified); border: 1px solid rgba(63, 178, 127, 0.5); }
+
+.source-status .chip { margin-left: 6px; }
+.source-missing { margin: 0; color: var(--text-muted); }
+.source-error { color: var(--critical); }
+
+.source-message { margin: 0; padding: 8px 10px; border-radius: var(--radius); font-size: 13px; }
+.source-message.is-ok { border-left: 3px solid var(--verified); background: rgba(63, 178, 127, 0.12); }
+.source-message.is-error { border-left: 3px solid var(--critical); background: rgba(229, 72, 77, 0.12); }
+
+.source-actions { display: flex; align-items: center; gap: 12px; }
+
+/* --- Aviso de fuentes desactualizadas en la pantalla de Proyecto --- */
+
+.stale-warning {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--medium);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: rgba(230, 192, 67, 0.1);
+}
+
+/* --- Actualizar inteligencia --- */
+
+.refresh-intel { display: flex; align-items: center; gap: 10px; }
+
+.refresh-result {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--highlight);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface-2);
+}
+
+.refresh-result p { margin: 0; }
+.refresh-changes { margin: 6px 0 0; padding-left: 18px; }

@@ -20,11 +20,19 @@
            alt="Emblema de ORCA: una orca sobre un radar">
       <span class="brand-name">ORCA</span>
     </a>
-    <nav class="nav" aria-label="Navegación principal">
-      <a href="/" class="nav-link{% if active == 'projects' %} is-active{% endif %}"
-         {% if active == 'projects' %}aria-current="page"{% endif %}>Proyectos</a>
-      <span class="nav-link is-disabled" aria-disabled="true" title="Próximamente">Fuentes de datos</span>
-    </nav>
+    {% block nav %}
+      <nav class="nav" aria-label="Navegación principal">
+        <a href="/" class="nav-link{% if active == 'projects' %} is-active{% endif %}"
+           {% if active == 'projects' %}aria-current="page"{% endif %}>Proyectos</a>
+        <a href="/sources" class="nav-link{% if active == 'sources' %} is-active{% endif %}"
+           {% if active == 'sources' %}aria-current="page"{% endif %}>Fuentes de datos</a>
+      </nav>
+      <button type="button" class="btn btn-ghost btn-shutdown"
+              hx-post="/shutdown" hx-target="body" hx-swap="innerHTML"
+              hx-confirm="¿Cerrar ORCA? Se detendrá el servidor y los escaneos en curso se interrumpirán.">
+        Cerrar ORCA
+      </button>
+    {% endblock %}
   </header>
 
   <main class="container">

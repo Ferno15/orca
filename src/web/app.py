@@ -3,11 +3,15 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
+import urllib.error
+
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.analysis.ranking import (
@@ -24,6 +28,8 @@ from src.analysis.ranking import (
 from src.analysis.status import DISMISSED_STATUSES, STATUSES
 from src.analysis.summary import summarize_services
 from src.db.database import Database
+from src.enrichment import sources
+from src.pipeline import refresh_scan_intelligence
 from src.scanning.nmap_runner import LEVELS, run_nmap
 from src.scanning.targets import validate_target
 from src.web.jobs import DEFAULT_SCANS_DIR, ScanInProgressError, ScanJobs
@@ -367,6 +373,43 @@ def _detail_context(db, project, finding, form=None, saved=False):
     }
 
 
+# --- Fuentes de datos ---
+
+def _stale_sources(data_dir):
+    # Fuentes que faltan o están desactualizadas, con su texto para el aviso
+    stale = []
+    for status in sources.get_sources_status(data_dir, with_details=False):
+        if not status["stale"]:
+            continue
+        if not status["exists"]:
+            when = "no descargada"
+        else:
+            days = status["age_days"]
+            when = f"hace {days} día" if days == 1 else f"hace {days} días"
+        stale.append({"key": status["key"], "name": status["name"], "when": when})
+    return stale
+
+
+def _update_error_message(name, error):
+    # Mensaje legible cuando falla la descarga de una fuente
+    if isinstance(error, urllib.error.URLError):
+        reason = getattr(error, "reason", error)
+        return (f"No se ha podido actualizar {name}: no hay conexión o el servidor no "
+                f"responde ({reason}). Se conserva la copia anterior.")
+    return (f"No se ha podido actualizar {name}: {error}. "
+            "Se conserva la copia anterior.")
+
+
+def _update_one_source(key, data_dir):
+    # Actualiza una fuente (en un hilo del threadpool); devuelve el mensaje para su tarjeta
+    name = sources.SOURCES[key]["name"]
+    try:
+        sources.update_source(key, data_dir)
+    except Exception as error:  # noqa: BLE001 - cualquier fallo se muestra en la tarjeta
+        return {"ok": False, "text": _update_error_message(name, error)}
+    return {"ok": True, "text": f"{name} actualizada."}
+
+
 def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runner=None):
     # Crea la aplicación sobre la base de datos indicada (y la inicializa).
     # data_dir, scans_dir y nmap_runner son para los tests: en uso normal, None
@@ -385,6 +428,8 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
     app.state.scans_dir = scans_dir or DEFAULT_SCANS_DIR
     app.state.nmap_runner = nmap_runner or run_nmap
     app.state.scan_jobs = ScanJobs()
+    # Servidor de uvicorn (lo guarda __main__.py); None en los tests
+    app.state.server = None
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     def render_projects(request, db, form=None, status_code=200):
@@ -472,6 +517,7 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
     async def project_page(project_id: int, request: Request, db: Database = Depends(get_db)):
         project = _get_project(db, project_id)
         context = project_context(db, project, include_results=True)
+        context["stale_sources"] = _stale_sources(app.state.data_dir)
         return templates.TemplateResponse(request, "project.html", context)
 
     @app.post("/projects/{project_id}/scans")
@@ -623,6 +669,102 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
             _detail_context(db, project, finding, saved=True),
             headers={"HX-Trigger": "ranking-refresh"},
         )
+
+    # --- Actualizar inteligencia de un escaneo (sin volver a escanear) ---
+
+    @app.post("/projects/{project_id}/scans/{scan_id}/refresh")
+    async def refresh_intelligence(
+        project_id: int,
+        scan_id: int,
+        request: Request,
+        tab: str = Form("summary"),
+        service: str = Form(""),
+        status: str = Form(""),
+        include_dismissed: str = Form(""),
+        db: Database = Depends(get_db),
+    ):
+        project = _get_project(db, project_id)
+        _get_scan(db, project_id, scan_id)
+        db_path, data_dir = app.state.db_path, app.state.data_dir
+
+        def run():
+            # En un hilo del threadpool, con su propia conexión (SQLite no la comparte)
+            thread_db = Database(db_path)
+            try:
+                return refresh_scan_intelligence(thread_db, scan_id, data_dir=data_dir)
+            finally:
+                thread_db.close()
+
+        result = await run_in_threadpool(run)
+
+        # Se vuelve a cargar la pestaña activa (con los filtros del ranking, si los hay)
+        tab = tab if tab in TABS else "summary"
+        filters = None
+        if tab == "ranking":
+            filters = {"service": service, "status": status,
+                       "include_dismissed": include_dismissed == "1"}
+        context = _results_context(db, project, scan_id, tab, filters)
+        context.update({"oob": False, "refresh_result": result,
+                        "source_labels": SOURCE_LABELS})
+        return templates.TemplateResponse(request, "partials/scan_results.html", context)
+
+    # --- Fuentes de datos ---
+
+    def sources_context(messages=None):
+        return {
+            "sources": sources.get_sources_status(app.state.data_dir),
+            "messages": messages or {},
+            "active": "sources",
+        }
+
+    @app.get("/sources")
+    async def sources_page(request: Request):
+        return templates.TemplateResponse(request, "sources.html", sources_context())
+
+    @app.post("/sources/update-all")
+    async def update_all_sources(request: Request):
+        data_dir = app.state.data_dir
+
+        def run():
+            return {key: _update_one_source(key, data_dir) for key in sources.SOURCES}
+
+        # La descarga va en el threadpool para no bloquear la aplicación
+        messages = await run_in_threadpool(run)
+        template = "partials/sources_grid.html" if _is_htmx(request) else "sources.html"
+        return templates.TemplateResponse(request, template, sources_context(messages))
+
+    @app.post("/sources/{key}/update")
+    async def update_one_source(key: str, request: Request):
+        # Solo claves de SOURCES: cualquier otra, 404
+        if key not in sources.SOURCES:
+            raise HTTPException(status_code=404, detail="Fuente de datos no encontrada")
+        message = await run_in_threadpool(_update_one_source, key, app.state.data_dir)
+        context = sources_context({key: message})
+        if _is_htmx(request):
+            context["source"] = next(s for s in context["sources"] if s["key"] == key)
+            return templates.TemplateResponse(request, "partials/source_card.html", context)
+        return templates.TemplateResponse(request, "sources.html", context)
+
+    # --- Cerrar ORCA y comprobación de instancia ---
+
+    @app.post("/shutdown")
+    async def shutdown(request: Request):
+        # Devuelve la página de despedida y, después de enviarla, detiene uvicorn
+        server = app.state.server
+
+        def stop_server():
+            server.should_exit = True
+
+        template = "partials/shutdown_message.html" if _is_htmx(request) else "shutdown.html"
+        return templates.TemplateResponse(
+            request, template, {"active": None},
+            background=BackgroundTask(stop_server) if server is not None else None,
+        )
+
+    @app.get("/health")
+    async def health():
+        # Lo usa __main__.py para saber si ya hay un ORCA escuchando en un puerto
+        return JSONResponse({"app": "orca"})
 
     # --- Página 404 propia ---
 

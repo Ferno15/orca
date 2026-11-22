@@ -1,0 +1,24 @@
+<section id="sources-grid" class="sources">
+  <div class="page-header">
+    <div>
+      <h1>Fuentes de datos</h1>
+      <p class="muted">Copias locales que ORCA usa para enriquecer los hallazgos. Se consideran desactualizadas a partir de 7 días.</p>
+    </div>
+    <div class="update-all">
+      <span id="update-all-indicator" class="htmx-indicator updating" role="status">
+        <span class="spinner" aria-hidden="true"></span> Actualizando…
+      </span>
+      <button type="button" class="btn btn-primary"
+              hx-post="/sources/update-all" hx-target="#sources-grid" hx-swap="outerHTML"
+              hx-indicator="#update-all-indicator" hx-disabled-elt="this">
+        Actualizar todas
+      </button>
+    </div>
+  </div>
+
+  <div class="card-grid">
+    {% for source in sources %}
+      {% include "partials/source_card.html" %}
+    {% endfor %}
+  </div>
+</section>

@@ -5,6 +5,14 @@
 {% block content %}
   <p class="breadcrumb"><a href="/">Proyectos</a> / {{ project.name }}</p>
 
+  {% if stale_sources %}
+    <p class="stale-warning" role="status">
+      Fuentes desactualizadas:
+      {% for source in stale_sources %}{{ source.name }} ({{ source.when }}){% if not loop.last %}, {% endif %}{% endfor %}
+      · <a href="/sources">Ir a Fuentes de datos</a>
+    </p>
+  {% endif %}
+
   <header class="project-header">
     <h1>{{ project.name }}</h1>
     <code class="target">{{ project.target }}</code>

@@ -17,6 +17,54 @@ def _source_path(default_path, data_dir):
     return Path(data_dir) / default_path.name
 
 
+def refresh_scan_intelligence(db, scan_id, data_dir=None):
+    # Vuelve a consultar Exploit-DB, KEV y EPSS para un escaneo ya guardado (sin reglas
+    # ni herencia de estados). Devuelve qué ha cambiado y qué fuentes faltaban.
+    def snapshot():
+        # Estado de KEV y EPSS de cada finding con CVE del escaneo
+        return {
+            finding["id"]: {
+                "cve_id": finding["cve_id"],
+                "kev": finding["kev"],
+                "epss": (finding["epss"], finding["epss_percentile"], finding["epss_date"]),
+            }
+            for finding in db.get_cve_findings(scan_id)
+        }
+
+    before = snapshot()
+
+    new_exploits = 0
+    missing_sources = []
+    sources = [
+        ("exploit-db", enrich_exploits, DEFAULT_CSV_PATH),
+        ("kev", enrich_kev, DEFAULT_KEV_PATH),
+        ("epss", enrich_epss, DEFAULT_EPSS_PATH),
+    ]
+    for name, enrich, default_path in sources:
+        try:
+            result = enrich(db, scan_id, _source_path(default_path, data_dir))
+        except FileNotFoundError:
+            missing_sources.append(name)
+            continue
+        if name == "exploit-db":
+            new_exploits = result
+
+    after = snapshot()
+    kev_before = {item["cve_id"] for item in before.values() if item["kev"] == 1}
+    kev_after = {item["cve_id"] for item in after.values() if item["kev"] == 1}
+    epss_updated = sum(
+        1 for finding_id, item in after.items()
+        if finding_id in before and item["epss"] != before[finding_id]["epss"]
+    )
+
+    return {
+        "new_kev": sorted(kev_after - kev_before),
+        "new_exploits": new_exploits,
+        "epss_updated": epss_updated,
+        "missing_sources": missing_sources,
+    }
+
+
 def process_scan_xml(db, project_id, xml_path, scan_type, data_dir=None):
     # Guarda el escaneo, genera y enriquece sus findings y hereda los estados del anterior
     scan_id = parse_nmap_xml(xml_path, db, project_id, scan_type=scan_type)
