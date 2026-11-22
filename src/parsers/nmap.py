@@ -2,6 +2,9 @@
 
 import xml.etree.ElementTree as ET
 
+from src.parsers.vulners import SOURCE as VULNERS_SOURCE
+from src.parsers.vulners import cvss_to_severity, parse_vulners
+
 SOURCE = "nmap"
 
 
@@ -28,6 +31,33 @@ def _get_os(host_el):
     return best.get("name")
 
 
+def _save_vulners(port_el, db, host_id, service_id, product, version):
+    # Si el puerto tiene <script id="vulners">, inserta un finding por cada CVE
+    script_el = port_el.find("script[@id='vulners']")
+    if script_el is None:
+        return
+
+    for vuln in parse_vulners(script_el):
+        cve_id = vuln["cve_id"]
+        cvss = vuln["cvss"]
+        db.add_finding(
+            host_id,
+            service_id=service_id,
+            title=cve_id,
+            description=(
+                f"Producto: {product or 'desconocido'}. "
+                f"Versión: {version or 'desconocida'}. "
+                f"CPE: {vuln['cpe'] or 'desconocido'}. "
+                f"CVSS: {cvss if cvss is not None else 'desconocido'}. "
+                f"Más información: https://vulners.com/cve/{cve_id}"
+            ),
+            severity=cvss_to_severity(cvss),
+            source=VULNERS_SOURCE,
+            cve_id=cve_id,
+            cvss=cvss,
+        )
+
+
 def _save_ports(host_el, db, host_id):
     # Inserta cada puerto del host y, si lo tiene, su servicio
     for port_el in host_el.findall("ports/port"):
@@ -44,14 +74,17 @@ def _save_ports(host_el, db, host_id):
 
         service_el = port_el.find("service")
         if service_el is not None:
-            db.add_service(
+            product = service_el.get("product")
+            version = service_el.get("version")
+            service_id = db.add_service(
                 port_id,
                 name=service_el.get("name"),
-                product=service_el.get("product"),
-                version=service_el.get("version"),
+                product=product,
+                version=version,
                 extrainfo=service_el.get("extrainfo"),
                 source=SOURCE,
             )
+            _save_vulners(port_el, db, host_id, service_id, product, version)
 
 
 def parse_nmap_xml(xml_path, db, project_id, scan_type="completo"):

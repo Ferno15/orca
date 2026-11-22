@@ -71,4 +71,6 @@ class Finding:
     description: Optional[str] = None
     severity: Optional[str] = None
     source: Optional[str] = None
+    cve_id: Optional[str] = None
+    cvss: Optional[float] = None
     created_at: Optional[str] = None

@@ -72,11 +72,12 @@ class Database:
         )
 
     def add_finding(self, host_id, service_id=None, title=None, description=None,
-                    severity=None, source=None):
+                    severity=None, source=None, cve_id=None, cvss=None):
         return self._insert(
-            "INSERT INTO finding (host_id, service_id, title, description, severity, source) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (host_id, service_id, title, description, severity, source),
+            "INSERT INTO finding (host_id, service_id, title, description, severity, "
+            "source, cve_id, cvss) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (host_id, service_id, title, description, severity, source, cve_id, cvss),
         )
 
     # --- Consultas ---

@@ -63,6 +63,8 @@ CREATE TABLE IF NOT EXISTS finding (
     description TEXT,
     severity    TEXT,
     source      TEXT,
+    cve_id      TEXT,
+    cvss        REAL,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (host_id) REFERENCES host(id),
     FOREIGN KEY (service_id) REFERENCES service(id)
