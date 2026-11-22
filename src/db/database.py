@@ -129,6 +129,17 @@ class Database:
             )
         self.conn.commit()
 
+    def update_finding_review(self, finding_id, status, notes):
+        # Guarda SIEMPRE estado y notas; notas vacías o solo con espacios -> NULL
+        # (así el auditor puede borrarlas). Un estado no válido lo rechaza el CHECK.
+        if notes is not None and not notes.strip():
+            notes = None
+        self.conn.execute(
+            "UPDATE finding SET status = ?, notes = ? WHERE id = ?",
+            (status, notes, finding_id),
+        )
+        self.conn.commit()
+
     # --- Consultas ---
 
     def get_projects(self):

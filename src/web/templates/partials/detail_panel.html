@@ -1,0 +1,149 @@
+{# Panel de detalle de una CVE. Todo el texto que viene del usuario (notas) o de
+   fuentes externas (KEV, Exploit-DB) se pinta con autoescapado: nunca con |safe. #}
+<div class="detail" role="dialog" aria-modal="false" aria-labelledby="detail-title">
+  <header class="detail-header">
+    <div class="detail-title-row">
+      <h2 id="detail-title" class="detail-cve">{{ finding.cve_id }}</h2>
+      <span class="score-badge {{ score | score_tier }}">{{ score }}</span>
+      <button type="button" class="btn btn-ghost detail-close" autofocus
+              aria-label="Cerrar el panel de detalle"
+              onclick="document.getElementById('detail-panel').innerHTML = ''">✕</button>
+    </div>
+    {% if summary %}<p class="detail-summary">{{ summary }}</p>{% endif %}
+  </header>
+
+  <section class="detail-section">
+    <h3>Desglose de la puntuación</h3>
+    <ul class="breakdown">
+      {% for part in breakdown %}
+        <li class="breakdown-row">
+          <span class="breakdown-label">{{ part.label }}</span>
+          <span class="breakdown-bar" aria-hidden="true"><span style="width: {{ part.percent }}%"></span></span>
+          <span class="breakdown-value">{{ part.value }}/{{ part.max }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="detail-section">
+    <h3>Servicio</h3>
+    <dl class="detail-list">
+      <dt>Dirección</dt>
+      <dd class="mono nowrap">{{ finding.ip }}{% if finding.port_number is not none %}:{{ finding.port_number }}/{{ finding.port_protocol or '?' }}{% endif %}</dd>
+      <dt>Producto</dt>
+      <dd>{{ finding.service_product or finding.service_name or '—' }}</dd>
+      <dt>Versión</dt>
+      <dd>{{ finding.service_version or '—' }}</dd>
+      <dt>Severidad</dt>
+      <dd><span class="chip sev-chip sev-{{ finding.severity or 'none' }}">{{ severity_labels.get(finding.severity, finding.severity or '—') }}</span></dd>
+      <dt>CVSS</dt>
+      <dd>{{ finding.cvss | cvss }}</dd>
+    </dl>
+  </section>
+
+  <section class="detail-section">
+    <h3>EPSS</h3>
+    {% if finding.epss is not none %}
+      <dl class="detail-list">
+        <dt>Probabilidad</dt>
+        <dd>{{ finding.epss | percent }}</dd>
+        <dt>Percentil</dt>
+        <dd>{{ finding.epss_percentile | percent }}</dd>
+        <dt>Fecha del modelo</dt>
+        <dd>{{ finding.epss_date or '—' }}</dd>
+      </dl>
+    {% else %}
+      <p class="muted">Sin datos de EPSS para esta CVE.</p>
+    {% endif %}
+  </section>
+
+  <section class="detail-section">
+    <h3>KEV (CISA)</h3>
+    {% if finding.kev == 1 %}
+      <dl class="detail-list">
+        <dt>Nombre</dt>
+        <dd>{{ finding.kev_name or '—' }}</dd>
+        <dt>Descripción</dt>
+        <dd>{{ finding.kev_description or '—' }}</dd>
+        <dt>Fecha de alta</dt>
+        <dd>{{ finding.kev_date_added or '—' }}</dd>
+        <dt>Ransomware</dt>
+        <dd>{% if finding.kev_ransomware == 'Known' %}<span class="chip chip-kev">{{ kev_ransomware_labels['Known'] }}</span>{% else %}{{ kev_ransomware_labels.get(finding.kev_ransomware, finding.kev_ransomware or '—') }}{% endif %}</dd>
+      </dl>
+    {% else %}
+      <p class="muted">No está en el catálogo KEV</p>
+    {% endif %}
+  </section>
+
+  <section class="detail-section">
+    <h3>Exploits</h3>
+    {% if exploits %}
+      <ul class="exploit-list">
+        {% for exploit in exploits %}
+          <li class="exploit-item">
+            <p class="exploit-title">{{ exploit.title or ('EDB-ID ' ~ exploit.edb_id) }}</p>
+            <div class="exploit-meta">
+              {% if exploit.type %}
+                <span class="chip chip-exploit exploit-{{ exploit.type | lower }}">{{ exploit_type_labels.get(exploit.type | lower, exploit.type) }}</span>
+              {% endif %}
+              {% if exploit.verified == 1 %}
+                <span class="chip status-chip status-verificado">Verificado</span>
+              {% else %}
+                <span class="chip status-chip">No verificado</span>
+              {% endif %}
+              {% if exploit.date_published %}<span class="muted">{{ exploit.date_published }}</span>{% endif %}
+              {% if exploit.url %}
+                <a href="{{ exploit.url }}" target="_blank" rel="noopener noreferrer">Exploit-DB {{ exploit.edb_id }}</a>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Sin exploits públicos en Exploit-DB</p>
+    {% endif %}
+  </section>
+
+  <section class="detail-section">
+    <h3>Enlaces externos</h3>
+    <ul class="link-list">
+      <li><a href="https://nvd.nist.gov/vuln/detail/{{ finding.cve_id | urlencode }}" target="_blank" rel="noopener noreferrer">NVD</a></li>
+      <li><a href="https://vulners.com/cve/{{ finding.cve_id | urlencode }}" target="_blank" rel="noopener noreferrer">vulners</a></li>
+    </ul>
+  </section>
+
+  <section class="detail-section">
+    <h3>Revisión</h3>
+    <form class="review-form" method="post"
+          action="/projects/{{ project.id }}/findings/{{ finding.id }}/review"
+          hx-post="/projects/{{ project.id }}/findings/{{ finding.id }}/review"
+          hx-target="#detail-panel" hx-swap="innerHTML">
+      {% if saved %}<p class="saved-message" role="status">Guardado</p>{% endif %}
+
+      <div class="field{% if form.errors.status %} has-error{% endif %}">
+        <label for="review-status">Estado</label>
+        <select id="review-status" name="status" class="review-select">
+          {% for value in statuses %}
+            <option value="{{ value }}"{% if form['values'].status == value %} selected{% endif %}>{{ status_labels.get(value, value) }}</option>
+          {% endfor %}
+        </select>
+        {% if form.errors.status %}<p class="field-error">{{ form.errors.status }}</p>{% endif %}
+      </div>
+
+      <div class="field{% if form.errors.notes %} has-error{% endif %}">
+        <label for="review-notes">Notas</label>
+        <textarea id="review-notes" name="notes" rows="5" maxlength="{{ notes_max_length }}"
+                  {% if form.errors.notes %}aria-invalid="true" aria-describedby="review-notes-error"{% endif %}>{{ form['values'].notes }}</textarea>
+        {% if form.errors.notes %}
+          <p id="review-notes-error" class="field-error">{{ form.errors.notes }}</p>
+        {% else %}
+          <p class="field-hint">Como mucho {{ "{:,}".format(notes_max_length).replace(",", ".") }} caracteres.</p>
+        {% endif %}
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </section>
+</div>

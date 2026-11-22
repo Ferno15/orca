@@ -16,7 +16,7 @@
             <td>
               <span class="chip sev-chip sev-{{ finding.severity or 'none' }}">{{ severity_labels.get(finding.severity, finding.severity or '—') }}</span>
             </td>
-            <td class="mono">{{ finding.ip }}{% if finding.port_number is not none %}:{{ finding.port_number }}/{{ finding.port_protocol or '?' }}{% endif %}</td>
+            <td class="mono nowrap">{{ finding.ip }}{% if finding.port_number is not none %}:{{ finding.port_number }}/{{ finding.port_protocol or '?' }}{% endif %}</td>
             <td>{{ finding.description or '' }}</td>
           </tr>
         {% endfor %}

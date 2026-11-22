@@ -10,8 +10,18 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from src.analysis.ranking import _truncate_percent, rank_findings
-from src.analysis.status import DISMISSED_STATUSES
+from src.analysis.ranking import (
+    CVSS_MAX,
+    EPSS_MAX,
+    EXPLOIT_MAX,
+    KEV_POINTS,
+    RANSOMWARE_BONUS,
+    _exploit_component,
+    _truncate_percent,
+    rank_findings,
+    score_finding,
+)
+from src.analysis.status import DISMISSED_STATUSES, STATUSES
 from src.analysis.summary import summarize_services
 from src.db.database import Database
 from src.scanning.nmap_runner import LEVELS, run_nmap
@@ -61,6 +71,9 @@ def _score_tier(score):
 
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+# Autoescapado en TODAS las plantillas (Starlette ya lo activa; se fija aquí de forma
+# explícita): notas, textos de KEV y títulos de Exploit-DB nunca se pintan como HTML.
+templates.env.autoescape = True
 templates.env.filters["datetime"] = _format_datetime
 templates.env.filters["percent"] = _format_percent
 templates.env.filters["cvss"] = _format_cvss
@@ -290,6 +303,70 @@ def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=N
     return context
 
 
+# --- Panel de detalle de una CVE ---
+
+# Longitud máxima de las notas del auditor
+NOTES_MAX_LENGTH = 5000
+
+KEV_RANSOMWARE_LABELS = {
+    "Known": "Sí, usada en campañas de ransomware",
+    "Unknown": "No consta",
+}
+
+
+def _get_cve_finding(db, project_id, finding_id):
+    # Finding con CVE (con host, puerto y servicio) solo si es de un escaneo del proyecto
+    for scan in db.get_scans(project_id):
+        for finding in db.get_cve_findings_detail(scan["id"]):
+            if finding["id"] == finding_id:
+                return finding
+    raise HTTPException(status_code=404, detail="Hallazgo no encontrado")
+
+
+def _detail_context(db, project, finding, form=None, saved=False):
+    # Datos del panel de detalle: puntuación con desglose, KEV, EPSS, exploits y revisión
+    exploits = db.get_exploits(finding["id"])
+    result = score_finding(finding, exploits)
+    _, best_exploit_type, _ = _exploit_component(exploits)
+
+    maxima = [
+        ("exploit", "Exploit", EXPLOIT_MAX),
+        ("kev", "KEV", KEV_POINTS + RANSOMWARE_BONUS),
+        ("epss", "EPSS", EPSS_MAX),
+        ("cvss", "CVSS", CVSS_MAX),
+    ]
+    breakdown = [
+        {
+            "label": label,
+            "value": result["breakdown"][key],
+            "max": maximum,
+            "percent": min(100, round(result["breakdown"][key] / maximum * 100)),
+        }
+        for key, label, maximum in maxima
+    ]
+
+    return {
+        "project": project,
+        "finding": finding,
+        "exploits": exploits,
+        "best_exploit_type": best_exploit_type,
+        "score": result["score"],
+        "summary": result["summary"],
+        "breakdown": breakdown,
+        "form": form or {
+            "values": {"status": finding["status"], "notes": finding["notes"] or ""},
+            "errors": {},
+        },
+        "saved": saved,
+        "statuses": STATUSES,
+        "status_labels": STATUS_LABELS,
+        "severity_labels": SEVERITY_LABELS,
+        "exploit_type_labels": EXPLOIT_TYPE_LABELS,
+        "kev_ransomware_labels": KEV_RANSOMWARE_LABELS,
+        "notes_max_length": NOTES_MAX_LENGTH,
+    }
+
+
 def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runner=None):
     # Crea la aplicación sobre la base de datos indicada (y la inicializa).
     # data_dir, scans_dir y nmap_runner son para los tests: en uso normal, None
@@ -499,6 +576,53 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
     async def rules_tab(project_id: int, scan_id: int, request: Request,
                         db: Database = Depends(get_db)):
         return render_results(request, db, project_id, scan_id, "rules")
+
+    # --- Panel de detalle de una CVE (fragmentos HTMX) ---
+
+    @app.get("/projects/{project_id}/findings/{finding_id}")
+    async def finding_detail(project_id: int, finding_id: int, request: Request,
+                             db: Database = Depends(get_db)):
+        project = _get_project(db, project_id)
+        finding = _get_cve_finding(db, project_id, finding_id)
+        return templates.TemplateResponse(
+            request, "partials/detail_panel.html", _detail_context(db, project, finding)
+        )
+
+    @app.post("/projects/{project_id}/findings/{finding_id}/review")
+    async def review_finding(
+        project_id: int,
+        finding_id: int,
+        request: Request,
+        status: str = Form(""),
+        notes: str = Form(""),
+        db: Database = Depends(get_db),
+    ):
+        project = _get_project(db, project_id)
+        finding = _get_cve_finding(db, project_id, finding_id)
+
+        form = {"values": {"status": status, "notes": notes}, "errors": {}}
+        if status not in STATUSES:
+            form["errors"]["status"] = "Estado no válido."
+        if len(notes) > NOTES_MAX_LENGTH:
+            form["errors"]["notes"] = (
+                f"Las notas no pueden superar los {NOTES_MAX_LENGTH:,} caracteres "
+                f"(ahora tienen {len(notes):,})."
+            ).replace(",", ".")
+        if form["errors"]:
+            # Se vuelve a mostrar el panel con lo escrito y los errores
+            return templates.TemplateResponse(
+                request, "partials/detail_panel.html",
+                _detail_context(db, project, finding, form=form), status_code=422,
+            )
+
+        db.update_finding_review(finding_id, status, notes)
+        finding = _get_cve_finding(db, project_id, finding_id)
+        # El evento hace que la tabla del ranking se recargue con los filtros actuales
+        return templates.TemplateResponse(
+            request, "partials/detail_panel.html",
+            _detail_context(db, project, finding, saved=True),
+            headers={"HX-Trigger": "ranking-refresh"},
+        )
 
     # --- Página 404 propia ---
 

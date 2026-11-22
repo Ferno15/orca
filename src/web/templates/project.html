@@ -18,4 +18,16 @@
   {% include "partials/scan_list.html" %}
 
   {% include "partials/scan_results.html" %}
+
+  {# Panel lateral de detalle de una CVE: se rellena con HTMX desde el ranking #}
+  <aside id="detail-panel" class="detail-panel" aria-label="Detalle de la CVE"></aside>
+  <script>
+    // La tecla Escape cierra el panel de detalle
+    document.addEventListener("keydown", function (event) {
+      var panel = document.getElementById("detail-panel");
+      if (event.key === "Escape" && panel && panel.innerHTML.trim() !== "") {
+        panel.innerHTML = "";
+      }
+    });
+  </script>
 {% endblock %}
