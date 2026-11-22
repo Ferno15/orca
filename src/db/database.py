@@ -80,6 +80,22 @@ class Database:
             (host_id, service_id, title, description, severity, source, cve_id, cvss),
         )
 
+    def add_exploit(self, finding_id, edb_id, title=None, type=None, platform=None,
+                    port=None, verified=None, date_published=None, url=None,
+                    source=None):
+        # Inserta el exploit; si ya existe (mismo finding_id y edb_id) no hace nada.
+        # Devuelve True si ha insertado y False si ya existía.
+        cursor = self.conn.execute(
+            "INSERT INTO exploit (finding_id, edb_id, title, type, platform, port, "
+            "verified, date_published, url, source) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (finding_id, edb_id) DO NOTHING",
+            (finding_id, edb_id, title, type, platform, port, verified,
+             date_published, url, source),
+        )
+        self.conn.commit()
+        return cursor.rowcount == 1
+
     # --- Consultas ---
 
     def get_projects(self):
@@ -103,3 +119,18 @@ class Database:
 
     def get_findings(self, host_id):
         return self._fetch_all("SELECT * FROM finding WHERE host_id = ?", (host_id,))
+
+    def get_exploits(self, finding_id):
+        return self._fetch_all(
+            "SELECT * FROM exploit WHERE finding_id = ?", (finding_id,)
+        )
+
+    def get_cve_findings(self, scan_id):
+        # Findings con CVE de los hosts del escaneo indicado
+        return self._fetch_all(
+            "SELECT finding.* FROM finding "
+            "JOIN host ON finding.host_id = host.id "
+            "WHERE host.scan_id = ? AND finding.cve_id IS NOT NULL "
+            "ORDER BY finding.id",
+            (scan_id,),
+        )

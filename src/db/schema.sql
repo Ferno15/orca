@@ -69,3 +69,20 @@ CREATE TABLE IF NOT EXISTS finding (
     FOREIGN KEY (host_id) REFERENCES host(id),
     FOREIGN KEY (service_id) REFERENCES service(id)
 );
+
+CREATE TABLE IF NOT EXISTS exploit (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    finding_id     INTEGER NOT NULL,
+    edb_id         INTEGER NOT NULL,
+    title          TEXT,
+    type           TEXT,
+    platform       TEXT,
+    port           INTEGER,
+    verified       INTEGER,
+    date_published TEXT,
+    url            TEXT,
+    source         TEXT,
+    created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (finding_id) REFERENCES finding(id),
+    UNIQUE (finding_id, edb_id)
+);

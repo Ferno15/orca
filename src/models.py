@@ -74,3 +74,20 @@ class Finding:
     cve_id: Optional[str] = None
     cvss: Optional[float] = None
     created_at: Optional[str] = None
+
+
+# Exploit público (Exploit-DB) asociado a un finding con CVE.
+@dataclass
+class Exploit:
+    finding_id: int
+    edb_id: int
+    id: Optional[int] = None
+    title: Optional[str] = None
+    type: Optional[str] = None
+    platform: Optional[str] = None
+    port: Optional[int] = None
+    verified: Optional[int] = None
+    date_published: Optional[str] = None
+    url: Optional[str] = None
+    source: Optional[str] = None
+    created_at: Optional[str] = None
