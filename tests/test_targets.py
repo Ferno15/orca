@@ -1,6 +1,6 @@
 import pytest
 
-from src.web.targets import validate_target
+from src.scanning.targets import validate_target
 
 
 @pytest.mark.parametrize("target", [

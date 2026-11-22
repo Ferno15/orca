@@ -1,0 +1,28 @@
+{% if job and job.status == 'running' %}
+  {# Mientras corre, se vuelve a pedir este mismo fragmento cada 3 segundos #}
+  <div id="scan-status" class="scan-status is-running" role="status"
+       hx-get="/projects/{{ project.id }}/scan-status" hx-trigger="every 3s" hx-swap="outerHTML">
+    <span class="spinner" aria-hidden="true"></span>
+    Escaneando… ({{ levels.get(job.level, job.level) }}, desde {{ job.started_at.strftime('%H:%M') }})
+  </div>
+{% elif job and job.status == 'done' %}
+  <div id="scan-status" class="scan-status is-done" role="status">
+    <p class="status-line">Escaneo completado: {{ job.cve_count }} CVE</p>
+    {% for source in job.missing_sources %}
+      <p class="status-warning">Sin datos de {{ source_labels.get(source, source) }}: actualízalos en Fuentes de datos</p>
+    {% endfor %}
+  </div>
+{% elif job and job.status == 'error' %}
+  <div id="scan-status" class="scan-status is-error" role="alert">
+    <p class="status-line">El escaneo ha fallado</p>
+    <p class="status-detail">{{ job.message }}</p>
+  </div>
+{% else %}
+  <div id="scan-status" class="scan-status"></div>
+{% endif %}
+
+{% if oob and not running %}
+  {# Al terminar: se reactiva el formulario y se actualiza la lista de escaneos #}
+  {% include "partials/scan_form.html" %}
+  {% include "partials/scan_list.html" %}
+{% endif %}

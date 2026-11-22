@@ -1,0 +1,25 @@
+<section id="scan-list" class="panel scan-list"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <h2>Escaneos</h2>
+  {% if scans %}
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Fecha</th>
+          <th scope="col">Nivel</th>
+          <th scope="col" class="num">CVE</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in scans %}
+          <tr>
+            <td>{{ scan.created_at | datetime }}</td>
+            <td><span class="level-tag level-{{ scan.type }}">{{ scan.label }}</span></td>
+            <td class="num scan-cves">{{ scan.cve_count }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">Todavía no hay escaneos.</p>
+  {% endif %}
+</section>

@@ -1,0 +1,63 @@
+{% set values = form['values'] %}
+<form id="scan-form" class="scan-form" method="post" action="/projects/{{ project.id }}/scans"
+      hx-post="/projects/{{ project.id }}/scans" hx-target="#scan-panel" hx-swap="outerHTML"
+      {% if oob %}hx-swap-oob="true"{% endif %}>
+  <fieldset class="scan-fieldset"{% if running %} disabled{% endif %}>
+    <legend class="visually-hidden">Opciones del escaneo</legend>
+
+    {% if form.errors.general %}
+      <p class="form-error">{{ form.errors.general }}</p>
+    {% endif %}
+
+    <div class="level-option">
+      <label class="level-label">
+        <input type="radio" name="level" value="completo"{% if values.level != 'ligero' %} checked{% endif %}>
+        <span>{{ levels['completo'] }}</span>
+      </label>
+      <div class="level-detail">
+        <label class="sub-option">
+          <input type="radio" name="ports" value="top1000"{% if values.ports != 'all' %} checked{% endif %}>
+          1.000 puertos más comunes
+        </label>
+        <label class="sub-option">
+          <input type="radio" name="ports" value="all"{% if values.ports == 'all' %} checked{% endif %}>
+          Todos (65.535, mucho más lento)
+        </label>
+        {% if form.errors.ports %}<p class="field-error">{{ form.errors.ports }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="level-option{% if not sentinel.ports %} is-disabled{% endif %}">
+      <label class="level-label">
+        <input type="radio" name="level" value="ligero"{% if not sentinel.ports %} disabled{% endif %}{% if values.level == 'ligero' and sentinel.ports %} checked{% endif %}>
+        <span>{{ levels['ligero'] }}</span>
+      </label>
+      <div class="level-detail">
+        {% if sentinel.ports %}
+          <p class="field-hint">Escaneará los puertos abiertos del último escaneo:
+            <code>{{ sentinel.ports | join(', ') }}</code></p>
+        {% elif sentinel.has_scans %}
+          <p class="field-hint">No disponible: el último escaneo no tiene puertos abiertos.</p>
+        {% else %}
+          <p class="field-hint">No disponible: todavía no hay escaneos. El Nivel 1 vuelve a revisar los puertos abiertos del último escaneo.</p>
+        {% endif %}
+        {% if form.errors.level %}<p class="field-error">{{ form.errors.level }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="consent{% if form.errors.authorized %} has-error{% endif %}">
+      <label class="checkbox-label">
+        <input type="checkbox" name="authorized" value="yes" required{% if values.authorized %} checked{% endif %}
+               {% if form.errors.authorized %}aria-invalid="true" aria-describedby="authorized-error"{% endif %}>
+        <span>Confirmo que tengo autorización para escanear <code>{{ project.target }}</code></span>
+      </label>
+      {% if form.errors.authorized %}
+        <p id="authorized-error" class="field-error">{{ form.errors.authorized }}</p>
+      {% endif %}
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Lanzar escaneo</button>
+    </div>
+  </fieldset>
+</form>

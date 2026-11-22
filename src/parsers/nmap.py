@@ -1,6 +1,6 @@
 """Parser de la salida XML de Nmap (-oX) para ORCA."""
 
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 
 from src.parsers.vulners import SOURCE as VULNERS_SOURCE
 from src.parsers.vulners import cvss_to_severity, parse_vulners

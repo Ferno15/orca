@@ -285,3 +285,162 @@ textarea:focus-visible,
 
 .empty-title { margin: 0; font-size: 17px; font-weight: 600; }
 .empty-text { margin: 0 0 8px; color: var(--text-muted); max-width: 420px; }
+
+/* --- Enlace de las tarjetas: toda la tarjeta es clicable --- */
+
+.project-card { position: relative; }
+.project-card:hover { border-color: var(--accent); }
+
+.card-link { color: var(--text); text-decoration: none; }
+.card-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.card-link:hover { color: var(--highlight); }
+.card-link:focus-visible { outline: none; }
+.card-link:focus-visible::after { outline: 2px solid var(--highlight); outline-offset: 2px; }
+
+/* --- Pantalla de Proyecto --- */
+
+.breadcrumb { margin: 0 0 12px; color: var(--text-muted); font-size: 13px; }
+.breadcrumb a { text-decoration: none; }
+
+.project-header { display: grid; gap: 4px; margin-bottom: 24px; }
+
+.scan-panel,
+.scan-list,
+.placeholder { margin-bottom: 20px; }
+
+.scan-panel h2,
+.scan-list h2 { margin-bottom: 14px; }
+
+.scan-fieldset {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.scan-fieldset:disabled { opacity: 0.55; }
+
+.level-option {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.level-option:has(input[name="level"]:checked) { border-color: var(--accent); }
+.level-option.is-disabled { opacity: 0.6; }
+
+.level-label,
+.sub-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* Los radios con su tamaño natural, sin estirarse ni encogerse */
+.level-label input,
+.sub-option input { flex: none; margin: 0; }
+
+.level-label { font-weight: 600; }
+.level-detail { display: grid; gap: 4px; padding-left: 26px; }
+
+input[type="radio"],
+input[type="checkbox"] { accent-color: var(--accent); }
+
+input:disabled + span,
+input:disabled { cursor: not-allowed; }
+
+/* Casilla con texto: la casilla a la izquierda y la frase entera a su lado.
+   No usa .field, así que no le afectan los estilos de los campos de texto. */
+.consent { display: grid; gap: 6px; }
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.checkbox-label input {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+
+.checkbox-label code { font-family: var(--mono); overflow-wrap: anywhere; }
+
+.consent.has-error .checkbox-label input { outline: 2px solid var(--critical); outline-offset: 2px; }
+
+.form-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--critical);
+  background: rgba(229, 72, 77, 0.12);
+  color: var(--text);
+}
+
+/* Estado del escaneo */
+.scan-status:empty { display: none; }
+
+.scan-status {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border-left: 3px solid var(--border);
+}
+
+.scan-status p { margin: 0; }
+.scan-status.is-running { display: flex; align-items: center; gap: 10px; border-left-color: var(--highlight); }
+.scan-status.is-done { border-left-color: var(--verified); }
+.scan-status.is-error { border-left-color: var(--critical); }
+
+.status-line { font-weight: 600; }
+.status-warning { color: var(--medium); font-size: 13px; }
+.status-detail { color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--highlight);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
+
+/* Lista de escaneos */
+.table { width: 100%; border-collapse: collapse; }
+.table th,
+.table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+.table th { color: var(--text-muted); font-size: 12px; font-weight: 500; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.level-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.level-ligero { background: rgba(1, 179, 254, 0.14); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

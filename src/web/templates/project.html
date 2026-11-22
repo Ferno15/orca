@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}{{ project.name }} · ORCA{% endblock %}
+
+{% block content %}
+  <p class="breadcrumb"><a href="/">Proyectos</a> / {{ project.name }}</p>
+
+  <header class="project-header">
+    <h1>{{ project.name }}</h1>
+    <code class="target">{{ project.target }}</code>
+    {% if project.description %}
+      <p class="card-description">{{ project.description }}</p>
+    {% endif %}
+  </header>
+
+  {% include "partials/scan_panel.html" %}
+
+  {% include "partials/scan_list.html" %}
+
+  <section class="panel placeholder">
+    <p class="muted">Resumen, ranking y reglas: próximamente</p>
+  </section>
+{% endblock %}
