@@ -153,3 +153,19 @@ class Database:
             "ORDER BY finding.id",
             (scan_id,),
         )
+
+    def get_cve_findings_detail(self, scan_id):
+        # Findings con CVE del escaneo con los datos de su host, puerto y servicio
+        return self._fetch_all(
+            "SELECT finding.*, host.ip AS ip, "
+            "port.number AS port_number, port.protocol AS port_protocol, "
+            "service.name AS service_name, service.product AS service_product, "
+            "service.version AS service_version "
+            "FROM finding "
+            "JOIN host ON finding.host_id = host.id "
+            "LEFT JOIN service ON finding.service_id = service.id "
+            "LEFT JOIN port ON service.port_id = port.id "
+            "WHERE host.scan_id = ? AND finding.cve_id IS NOT NULL "
+            "ORDER BY finding.id",
+            (scan_id,),
+        )
