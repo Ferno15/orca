@@ -96,6 +96,25 @@ class Database:
         self.conn.commit()
         return cursor.rowcount == 1
 
+    # --- Actualizaciones ---
+
+    def update_finding_kev(self, finding_id, kev, date_added=None, ransomware=None,
+                           name=None, description=None):
+        self.conn.execute(
+            "UPDATE finding SET kev = ?, kev_date_added = ?, kev_ransomware = ?, "
+            "kev_name = ?, kev_description = ? WHERE id = ?",
+            (kev, date_added, ransomware, name, description, finding_id),
+        )
+        self.conn.commit()
+
+    def update_finding_epss(self, finding_id, epss, percentile, epss_date=None):
+        self.conn.execute(
+            "UPDATE finding SET epss = ?, epss_percentile = ?, epss_date = ? "
+            "WHERE id = ?",
+            (epss, percentile, epss_date, finding_id),
+        )
+        self.conn.commit()
+
     # --- Consultas ---
 
     def get_projects(self):

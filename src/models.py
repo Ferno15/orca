@@ -73,6 +73,15 @@ class Finding:
     source: Optional[str] = None
     cve_id: Optional[str] = None
     cvss: Optional[float] = None
+    # kev: None = no comprobado, 0 = comprobado y no está en KEV, 1 = está en KEV
+    kev: Optional[int] = None
+    kev_date_added: Optional[str] = None
+    kev_ransomware: Optional[str] = None
+    kev_name: Optional[str] = None
+    kev_description: Optional[str] = None
+    epss: Optional[float] = None
+    epss_percentile: Optional[float] = None
+    epss_date: Optional[str] = None
     created_at: Optional[str] = None
 
 

@@ -65,6 +65,15 @@ CREATE TABLE IF NOT EXISTS finding (
     source      TEXT,
     cve_id      TEXT,
     cvss        REAL,
+    -- kev: NULL = no comprobado, 0 = comprobado y no está en KEV, 1 = está en KEV
+    kev             INTEGER,
+    kev_date_added  TEXT,
+    kev_ransomware  TEXT,
+    kev_name        TEXT,
+    kev_description TEXT,
+    epss            REAL,
+    epss_percentile REAL,
+    epss_date       TEXT,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (host_id) REFERENCES host(id),
     FOREIGN KEY (service_id) REFERENCES service(id)
