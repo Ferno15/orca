@@ -2,6 +2,8 @@
 
 from decimal import ROUND_DOWN, Decimal
 
+from src.analysis.status import DISMISSED_STATUSES
+
 # --- Pesos (ajustables) ---
 
 # Puntos según el tipo de exploit (en minúsculas); cualquier otro tipo o vacío = 0
@@ -133,14 +135,19 @@ def _sort_key(item):
     )
 
 
-def rank_findings(db, scan_id):
-    # Devuelve los findings con CVE del escaneo ordenados de más a menos prioritario
+def rank_findings(db, scan_id, include_dismissed=False):
+    # Devuelve los findings con CVE del escaneo ordenados de más a menos prioritario;
+    # por defecto deja fuera los falsos positivos y los descartados
     ranking = []
     for finding in db.get_cve_findings_detail(scan_id):
+        if not include_dismissed and finding["status"] in DISMISSED_STATUSES:
+            continue
         exploits = db.get_exploits(finding["id"])
         result = score_finding(finding, exploits)
+        _, best_exploit_type, _ = _exploit_component(exploits)
         ranking.append({
             "finding_id": finding["id"],
+            "service_id": finding["service_id"],
             "cve_id": finding["cve_id"],
             "ip": finding["ip"],
             "port": finding["port_number"],
@@ -151,7 +158,11 @@ def rank_findings(db, scan_id):
             "cvss": finding["cvss"],
             "epss": finding["epss"],
             "kev": finding["kev"],
+            "severity": finding["severity"],
+            "status": finding["status"],
+            "notes": finding["notes"],
             "exploit_count": len(exploits),
+            "best_exploit_type": best_exploit_type,
             "score": result["score"],
             "breakdown": result["breakdown"],
             "summary": result["summary"],

@@ -169,3 +169,29 @@ def test_rank_findings_only_given_scan(db):
     ranking = rank_findings(db, first_scan)
 
     assert [r["finding_id"] for r in ranking] == [first_finding]
+
+
+def test_rank_findings_excludes_dismissed_by_default(db):
+    # Falsos positivos y descartados quedan fuera por defecto; con include_dismissed salen todos
+    _, scan_id, host_id = _new_scan_with_host(db)
+    false_positive = _add_cve_finding(db, host_id, "CVE-2000-0001", cvss=9.0)
+    dismissed = _add_cve_finding(db, host_id, "CVE-2000-0002", cvss=8.0)
+    verified = _add_cve_finding(db, host_id, "CVE-2000-0003", cvss=7.0)
+    pending = _add_cve_finding(db, host_id, "CVE-2000-0004", cvss=6.0)
+    db.set_finding_status(false_positive, "falso_positivo")
+    db.set_finding_status(dismissed, "descartado")
+    db.set_finding_status(verified, "verificado")
+
+    ranking = rank_findings(db, scan_id)
+    assert {r["finding_id"]: r["status"] for r in ranking} == {
+        verified: "verificado",
+        pending: "pendiente",
+    }
+
+    ranking = rank_findings(db, scan_id, include_dismissed=True)
+    assert {r["finding_id"]: r["status"] for r in ranking} == {
+        false_positive: "falso_positivo",
+        dismissed: "descartado",
+        verified: "verificado",
+        pending: "pendiente",
+    }

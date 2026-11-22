@@ -115,6 +115,20 @@ class Database:
         )
         self.conn.commit()
 
+    def set_finding_status(self, finding_id, status, notes=None):
+        # Cambia el estado del finding; si notes es None, conserva las notas que hubiera.
+        # Un estado no válido lo rechaza el CHECK del schema (sqlite3.IntegrityError).
+        if notes is None:
+            self.conn.execute(
+                "UPDATE finding SET status = ? WHERE id = ?", (status, finding_id)
+            )
+        else:
+            self.conn.execute(
+                "UPDATE finding SET status = ?, notes = ? WHERE id = ?",
+                (status, notes, finding_id),
+            )
+        self.conn.commit()
+
     # --- Consultas ---
 
     def get_projects(self):

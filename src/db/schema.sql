@@ -74,6 +74,9 @@ CREATE TABLE IF NOT EXISTS finding (
     epss            REAL,
     epss_percentile REAL,
     epss_date       TEXT,
+    status          TEXT NOT NULL DEFAULT 'pendiente'
+        CHECK (status IN ('pendiente', 'verificado', 'falso_positivo', 'descartado')),
+    notes           TEXT,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (host_id) REFERENCES host(id),
     FOREIGN KEY (service_id) REFERENCES service(id)

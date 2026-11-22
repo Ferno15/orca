@@ -82,6 +82,8 @@ class Finding:
     epss: Optional[float] = None
     epss_percentile: Optional[float] = None
     epss_date: Optional[str] = None
+    status: str = "pendiente"
+    notes: Optional[str] = None
     created_at: Optional[str] = None
 
 
