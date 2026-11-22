@@ -1,0 +1,37 @@
+<article class="card project-card">
+  <header class="card-header">
+    <h2 class="card-title">{{ project.name }}</h2>
+    <code class="target">{{ project.target }}</code>
+  </header>
+
+  {% if project.description %}
+    <p class="card-description">{{ project.description }}</p>
+  {% endif %}
+
+  {% if project.last_scan_at %}
+    <dl class="card-stats">
+      <div>
+        <dt>Último escaneo</dt>
+        <dd>{{ project.last_scan_at | datetime }}</dd>
+      </div>
+      <div>
+        <dt>CVE</dt>
+        <dd class="cve-count">{{ project.cve_count }}</dd>
+      </div>
+    </dl>
+
+    {% if project.top %}
+      {% set top = project.top %}
+      <div class="top-vector sev-{{ top.severity or 'none' }}">
+        <span class="top-label">Vector principal</span>
+        <span class="top-cve">{{ top.cve_id }}</span>
+        <span class="score">{{ top.score }}</span>
+        {% if top.kev == 1 %}<span class="chip chip-kev">KEV</span>{% endif %}
+      </div>
+    {% else %}
+      <p class="muted">Sin CVE en el último escaneo</p>
+    {% endif %}
+  {% else %}
+    <p class="muted">Sin escaneos todavía</p>
+  {% endif %}
+</article>

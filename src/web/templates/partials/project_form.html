@@ -1,0 +1,38 @@
+<form class="panel project-form" method="post" action="/projects"
+      hx-post="/projects" hx-target="#projects-section" hx-swap="outerHTML">
+  <h2>Nuevo proyecto</h2>
+
+  <div class="field{% if form.errors.name %} has-error{% endif %}">
+    <label for="project-name">Nombre</label>
+    <input id="project-name" name="name" type="text" required autocomplete="off"
+           value="{{ form['values'].name }}"
+           {% if form.errors.name %}aria-invalid="true" aria-describedby="project-name-error"{% endif %}>
+    {% if form.errors.name %}
+      <p id="project-name-error" class="field-error">{{ form.errors.name }}</p>
+    {% endif %}
+  </div>
+
+  <div class="field{% if form.errors.target %} has-error{% endif %}">
+    <label for="project-target">Objetivo</label>
+    <input id="project-target" name="target" type="text" required autocomplete="off"
+           spellcheck="false" placeholder="10.0.0.0/24, 45.33.32.156 o scanme.nmap.org"
+           value="{{ form['values'].target }}"
+           {% if form.errors.target %}aria-invalid="true" aria-describedby="project-target-error"{% endif %}>
+    {% if form.errors.target %}
+      <p id="project-target-error" class="field-error">{{ form.errors.target }}</p>
+    {% else %}
+      <p class="field-hint">Una IP, una red en notación CIDR o un nombre de host.</p>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <label for="project-description">Descripción <span class="optional">(opcional)</span></label>
+    <textarea id="project-description" name="description" rows="2">{{ form['values'].description }}</textarea>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Crear proyecto</button>
+    <button type="button" class="btn btn-ghost"
+            onclick="this.closest('#project-form-slot').innerHTML = ''">Cancelar</button>
+  </div>
+</form>

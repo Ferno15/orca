@@ -1,0 +1,36 @@
+<section id="projects-section" class="projects">
+  <div class="page-header">
+    <h1>Proyectos</h1>
+    {% if projects %}
+      <button type="button" class="btn btn-primary"
+              hx-get="/projects/new" hx-target="#project-form-slot" hx-swap="innerHTML">
+        Nuevo proyecto
+      </button>
+    {% endif %}
+  </div>
+
+  <div id="project-form-slot">
+    {% if form %}
+      {% include "partials/project_form.html" %}
+    {% endif %}
+  </div>
+
+  {% if projects %}
+    <div class="card-grid">
+      {% for project in projects %}
+        {% include "partials/project_card.html" %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <img class="empty-logo" src="/static/img/orca-logo.png" width="180" height="172"
+           alt="Logo de ORCA">
+      <p class="empty-title">Todavía no hay proyectos</p>
+      <p class="empty-text">Crea un proyecto para cada auditoría: indica su objetivo y empieza a escanear.</p>
+      <button type="button" class="btn btn-primary"
+              hx-get="/projects/new" hx-target="#project-form-slot" hx-swap="innerHTML">
+        Nuevo proyecto
+      </button>
+    </div>
+  {% endif %}
+</section>

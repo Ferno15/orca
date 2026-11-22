@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ORCA{% endblock %}</title>
+  {# HTMX también sustituye el contenido con las respuestas 422 (errores de formulario) #}
+  <meta name="htmx-config" content='{"responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "422", "swap": true}, {"code": "[45]..", "swap": false, "error": true}]}'>
+  <link rel="icon" href="/static/img/favicon.ico" sizes="any">
+  <link rel="icon" href="/static/img/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/css/orca.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img class="brand-emblem" src="/static/img/orca-emblem.png" width="38" height="38"
+           alt="Emblema de ORCA: una orca sobre un radar">
+      <span class="brand-name">ORCA</span>
+    </a>
+    <nav class="nav" aria-label="Navegación principal">
+      <a href="/" class="nav-link{% if active == 'projects' %} is-active{% endif %}"
+         {% if active == 'projects' %}aria-current="page"{% endif %}>Proyectos</a>
+      <span class="nav-link is-disabled" aria-disabled="true" title="Próximamente">Fuentes de datos</span>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
