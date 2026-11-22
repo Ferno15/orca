@@ -444,3 +444,148 @@ input:disabled { cursor: not-allowed; }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* --- Resultados del escaneo: selector y pestañas --- */
+
+.results { margin-bottom: 20px; }
+
+.results-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.scan-select,
+.filter { display: grid; gap: 4px; font-size: 13px; color: var(--text-muted); }
+
+.scan-select select,
+.filter select {
+  min-width: 220px;
+  padding: 7px 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 14px;
+}
+
+.scan-select select:focus-visible,
+.filter select:focus-visible,
+.tab:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.tab {
+  padding: 6px 14px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--highlight); }
+.tab.is-active { background: var(--accent); color: #fff; }
+
+/* Insignias de puntuación por tramo */
+.score-badge {
+  display: inline-block;
+  min-width: 44px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #111;
+}
+
+.tier-critical { background: var(--critical); color: #fff; }
+.tier-high { background: var(--high); }
+.tier-medium { background: var(--medium); }
+.tier-low { background: var(--low); }
+
+/* Chips de severidad y de estado */
+.sev-chip { background: var(--sev, var(--info)); color: #111; }
+.sev-critical.sev-chip { color: #fff; }
+
+.status-chip { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+.status-verificado { background: var(--verified); color: #fff; border-color: var(--verified); }
+.status-falso_positivo,
+.status-descartado { background: none; }
+
+.chip-exploit { background: var(--accent-soft); color: var(--text); border: 1px solid var(--accent); }
+.exploit-remote,
+.exploit-webapps { border-color: var(--high); }
+
+/* --- Pestaña Resumen --- */
+
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.service-card { background: var(--surface-2); }
+
+.service-title { margin: 0; font-size: 15px; font-family: var(--mono); overflow-wrap: anywhere; }
+
+.service-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cve-total { font-weight: 600; margin-right: 4px; }
+
+.service-facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--text-muted); }
+.service-facts strong { color: var(--text); }
+
+.top-vector-box {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.top-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.top-summary { margin: 0; color: var(--text-muted); font-size: 13px; }
+
+/* --- Pestaña Ranking --- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.filter-check { padding-bottom: 8px; color: var(--text); }
+
+.results-count { margin: 0 0 8px; color: var(--text-muted); font-size: 13px; }
+
+.table-scroll { overflow-x: auto; }
+
+.ranking-table td { vertical-align: middle; }
+.ranking-row.is-dismissed { opacity: 0.5; }
+
+.cve-link { font-family: var(--mono); font-weight: 600; text-decoration: none; }
+.cve-link:hover { text-decoration: underline; }
+
+.muted-inline { display: block; color: var(--text-muted); font-size: 12px; }
+
+.signals { white-space: nowrap; }
+.signals .chip + .chip { margin-left: 4px; }
+
+/* --- Página 404 --- */
+
+.not-found { margin-top: 24px; }

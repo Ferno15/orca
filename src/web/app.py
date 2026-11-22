@@ -4,12 +4,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from src.analysis.ranking import rank_findings
+from src.analysis.ranking import _truncate_percent, rank_findings
 from src.analysis.status import DISMISSED_STATUSES
+from src.analysis.summary import summarize_services
 from src.db.database import Database
 from src.scanning.nmap_runner import LEVELS, run_nmap
 from src.scanning.targets import validate_target
@@ -34,8 +37,34 @@ def _format_datetime(value):
     return moment.replace(tzinfo=timezone.utc).astimezone().strftime("%d/%m/%Y %H:%M")
 
 
+def _format_percent(value):
+    # EPSS en % truncado a 1 decimal, como en el ranking (0.99999 -> "99.9 %"); None -> "—"
+    if value is None:
+        return "—"
+    return f"{_truncate_percent(value)} %"
+
+
+def _format_cvss(value):
+    # CVSS con un decimal; None -> "—"
+    return "—" if value is None else f"{value:.1f}"
+
+
+def _score_tier(score):
+    # Tramo de color de una puntuación: >= 70 rojo, 50-69 naranja, 30-49 amarillo, < 30 gris
+    if score >= 70:
+        return "tier-critical"
+    if score >= 50:
+        return "tier-high"
+    if score >= 30:
+        return "tier-medium"
+    return "tier-low"
+
+
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["datetime"] = _format_datetime
+templates.env.filters["percent"] = _format_percent
+templates.env.filters["cvss"] = _format_cvss
+templates.env.filters["score_tier"] = _score_tier
 
 
 async def get_db(request: Request):
@@ -139,6 +168,128 @@ def _default_scan_form():
             "errors": {}}
 
 
+# --- Pestañas Resumen, Ranking y Reglas ---
+
+TABS = {"summary": "Resumen", "ranking": "Ranking", "rules": "Reglas"}
+
+# Textos de la interfaz
+SEVERITY_LABELS = {
+    "critical": "Crítica", "high": "Alta", "medium": "Media", "low": "Baja", "info": "Info",
+}
+EXPLOIT_TYPE_LABELS = {"remote": "Remoto", "webapps": "Web", "local": "Local", "dos": "DoS"}
+STATUS_LABELS = {
+    "pendiente": "Pendiente",
+    "verificado": "Verificado",
+    "falso_positivo": "Falso positivo",
+    "descartado": "Descartado",
+}
+# Estados que se pueden elegir en el filtro del ranking
+STATUS_FILTERS = ("pendiente", "verificado")
+
+
+def _get_scan(db, project_id, scan_id):
+    # Devuelve el escaneo solo si pertenece al proyecto; si no, 404
+    for scan in db.get_scans(project_id):
+        if scan["id"] == scan_id:
+            return scan
+    raise HTTPException(status_code=404, detail="Escaneo no encontrado")
+
+
+def _service_label(port, protocol, product, version, name=None):
+    # "22/tcp · OpenSSH 6.6.1p1"; sin producto, el nombre del servicio
+    software = " ".join(part for part in (product, version) if part) or name or ""
+    where = f"{port}/{protocol or '?'}" if port is not None else "Sin puerto"
+    return f"{where} · {software}" if software else where
+
+
+def _ranking_data(db, scan_id, service="", status="", include_dismissed=False):
+    # Filas del ranking con su puesto, filtradas por servicio y estado
+    ranking = rank_findings(db, scan_id, include_dismissed=include_dismissed)
+    ransomware = {
+        finding["id"]: finding["kev_ransomware"]
+        for finding in db.get_cve_findings_detail(scan_id)
+    }
+
+    # Opciones del filtro de servicio: los servicios con CVE del escaneo
+    service_options = {}
+    for item in rank_findings(db, scan_id, include_dismissed=True):
+        if item["service_id"] is not None and item["service_id"] not in service_options:
+            service_options[item["service_id"]] = _service_label(
+                item["port"], item["protocol"], item["product"], item["version"],
+                item["service"],
+            )
+
+    # Solo se aceptan valores de las listas; cualquier otro equivale a "todos"
+    service_id = int(service) if service.isdigit() and int(service) in service_options else None
+    status = status if status in STATUS_FILTERS else ""
+
+    rows = []
+    for position, item in enumerate(ranking, start=1):
+        if service_id is not None and item["service_id"] != service_id:
+            continue
+        if status and item["status"] != status:
+            continue
+        rows.append(dict(item, position=position,
+                         kev_ransomware=ransomware.get(item["finding_id"]),
+                         dismissed=item["status"] in DISMISSED_STATUSES))
+
+    return {
+        "rows": rows,
+        "total": len(ranking),
+        "service_options": sorted(service_options.items(), key=lambda option: option[1]),
+        "filters": {"service": service_id, "status": status,
+                    "include_dismissed": include_dismissed},
+    }
+
+
+def _summary_data(db, scan_id):
+    # Tarjetas de la pestaña Resumen (una por servicio con CVE)
+    services = summarize_services(db, scan_id)
+    for service in services:
+        service["label"] = _service_label(service["port"], service["protocol"],
+                                          service["product"], service["version"],
+                                          service["service"])
+    return {"services": services}
+
+
+def _rules_data(db, scan_id):
+    # Findings sin CVE del escaneo (reglas propias)
+    return {"rule_findings": db.get_rule_findings_detail(scan_id)}
+
+
+def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=None):
+    # Datos del bloque de resultados: selector de escaneo, pestañas y contenido
+    scans = [
+        {"id": scan["id"], "created_at": scan["created_at"],
+         "label": LEVELS.get(scan["type"], scan["type"])}
+        for scan in reversed(db.get_scans(project["id"]))
+    ]
+    context = {
+        "project": project,
+        "result_scans": scans,
+        "selected_scan_id": None,
+        "tab": tab,
+        "tabs": TABS,
+        "severity_labels": SEVERITY_LABELS,
+        "exploit_type_labels": EXPLOIT_TYPE_LABELS,
+        "status_labels": STATUS_LABELS,
+    }
+    if not scans:
+        return context
+
+    selected = scan_id if scan_id is not None else scans[0]["id"]
+    context["selected_scan_id"] = selected
+    # Prefijo de las rutas de las pestañas de este escaneo
+    context["base_url"] = f"/projects/{project['id']}/scans/{selected}"
+    if tab == "ranking":
+        context.update(_ranking_data(db, selected, **(ranking_filters or {})))
+    elif tab == "rules":
+        context.update(_rules_data(db, selected))
+    else:
+        context.update(_summary_data(db, selected))
+    return context
+
+
 def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runner=None):
     # Crea la aplicación sobre la base de datos indicada (y la inicializa).
     # data_dir, scans_dir y nmap_runner son para los tests: en uso normal, None
@@ -214,10 +365,14 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
 
     # --- Pantalla de Proyecto ---
 
-    def project_context(db, project, form=None, oob=False):
+    def project_context(db, project, form=None, oob=False, include_results=False):
         # Datos comunes de la pantalla de Proyecto y de sus fragmentos
         job = app.state.scan_jobs.get(project["id"])
-        return {
+        if job is not None and job["status"] == "done":
+            # Mismo criterio que la lista de escaneos: sin falsos positivos ni descartados
+            job["cve_count"] = _cve_count(db, job["scan_id"])
+        context = _results_context(db, project) if include_results else {}
+        return context | {
             "project": project,
             "scans": _scan_rows(db, project["id"]),
             "sentinel": _sentinel_ports(db, project["id"]),
@@ -239,7 +394,7 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
     @app.get("/projects/{project_id}")
     async def project_page(project_id: int, request: Request, db: Database = Depends(get_db)):
         project = _get_project(db, project_id)
-        context = project_context(db, project)
+        context = project_context(db, project, include_results=True)
         return templates.TemplateResponse(request, "project.html", context)
 
     @app.post("/projects/{project_id}/scans")
@@ -308,7 +463,55 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         # Fragmento con el estado del escaneo. Cuando ya no está en curso, además
         # actualiza (fuera de banda) el formulario y la lista de escaneos.
         project = _get_project(db, project_id)
-        context = project_context(db, project, oob=True)
+        context = project_context(db, project, oob=True, include_results=True)
         return templates.TemplateResponse(request, "partials/scan_status.html", context)
+
+    # --- Pestañas de resultados (fragmentos HTMX) ---
+
+    def render_results(request, db, project_id, scan_id, tab, ranking_filters=None):
+        # Bloque de resultados del escaneo; el escaneo debe ser de ese proyecto
+        project = _get_project(db, project_id)
+        _get_scan(db, project_id, scan_id)
+        context = _results_context(db, project, scan_id, tab, ranking_filters)
+        context["oob"] = False
+        return templates.TemplateResponse(request, "partials/scan_results.html", context)
+
+    @app.get("/projects/{project_id}/scans/{scan_id}/summary")
+    async def summary_tab(project_id: int, scan_id: int, request: Request,
+                          db: Database = Depends(get_db)):
+        return render_results(request, db, project_id, scan_id, "summary")
+
+    @app.get("/projects/{project_id}/scans/{scan_id}/ranking")
+    async def ranking_tab(project_id: int, scan_id: int, request: Request,
+                          service: str = "", status: str = "", include_dismissed: str = "",
+                          db: Database = Depends(get_db)):
+        filters = {"service": service, "status": status,
+                   "include_dismissed": include_dismissed == "1"}
+        if request.headers.get("HX-Target") == "ranking-results":
+            # Cambio de filtros: solo se sustituye la tabla, no el bloque entero
+            project = _get_project(db, project_id)
+            _get_scan(db, project_id, scan_id)
+            context = _results_context(db, project, scan_id, "ranking", filters)
+            return templates.TemplateResponse(request, "partials/ranking_results.html", context)
+        return render_results(request, db, project_id, scan_id, "ranking", filters)
+
+    @app.get("/projects/{project_id}/scans/{scan_id}/rules")
+    async def rules_tab(project_id: int, scan_id: int, request: Request,
+                        db: Database = Depends(get_db)):
+        return render_results(request, db, project_id, scan_id, "rules")
+
+    # --- Página 404 propia ---
+
+    @app.exception_handler(StarletteHTTPException)
+    async def not_found_page(request: Request, exc: StarletteHTTPException):
+        # 404 en HTML con el diseño de ORCA; el resto de errores, como siempre
+        if exc.status_code != 404:
+            return await http_exception_handler(request, exc)
+        message = exc.detail if exc.detail and exc.detail != "Not Found" else (
+            "La página que buscas no existe."
+        )
+        return templates.TemplateResponse(
+            request, "404.html", {"message": message, "active": None}, status_code=404
+        )
 
     return app

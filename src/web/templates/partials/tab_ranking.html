@@ -1,0 +1,30 @@
+<form id="ranking-filters" class="filters" method="get" action="{{ base_url }}/ranking"
+      hx-get="{{ base_url }}/ranking" hx-target="#ranking-results" hx-swap="outerHTML"
+      hx-trigger="change">
+  <label class="filter">
+    <span>Servicio</span>
+    <select name="service">
+      <option value="">Todos</option>
+      {% for service_id, label in service_options %}
+        <option value="{{ service_id }}"{% if filters.service == service_id %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <label class="filter">
+    <span>Estado</span>
+    <select name="status">
+      <option value="">Todos</option>
+      {% for value in ['pendiente', 'verificado'] %}
+        <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ status_labels[value] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <label class="checkbox-label filter-check">
+    <input type="checkbox" name="include_dismissed" value="1"{% if filters.include_dismissed %} checked{% endif %}>
+    <span>Mostrar descartados</span>
+  </label>
+</form>
+
+{% include "partials/ranking_results.html" %}

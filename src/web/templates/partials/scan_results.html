@@ -1,0 +1,40 @@
+<section id="scan-results" class="panel results"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if not result_scans %}
+    <p class="muted">Todavía no hay resultados: lanza el primer escaneo desde «Nuevo escaneo».</p>
+  {% else %}
+    <div class="results-header">
+      <label class="scan-select">
+        <span>Escaneo</span>
+        {# Al cambiar de escaneo se carga la misma pestaña del escaneo elegido #}
+        <select name="scan_id"
+                onchange="htmx.ajax('GET', '/projects/{{ project.id }}/scans/' + this.value + '/{{ tab }}', {target: '#scan-results', swap: 'outerHTML'})">
+          {% for scan in result_scans %}
+            <option value="{{ scan.id }}"{% if scan.id == selected_scan_id %} selected{% endif %}>
+              {{ scan.created_at | datetime }} · {{ scan.label }}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <nav class="tabs" role="tablist" aria-label="Resultados del escaneo">
+        {% for key, label in tabs.items() %}
+          <button type="button" role="tab" class="tab{% if key == tab %} is-active{% endif %}"
+                  aria-selected="{{ 'true' if key == tab else 'false' }}"
+                  hx-get="{{ base_url }}/{{ key }}" hx-target="#scan-results" hx-swap="outerHTML">
+            {{ label }}
+          </button>
+        {% endfor %}
+      </nav>
+    </div>
+
+    <div id="tab-content" class="tab-content" role="tabpanel">
+      {% if tab == 'ranking' %}
+        {% include "partials/tab_ranking.html" %}
+      {% elif tab == 'rules' %}
+        {% include "partials/tab_rules.html" %}
+      {% else %}
+        {% include "partials/tab_summary.html" %}
+      {% endif %}
+    </div>
+  {% endif %}
+</section>

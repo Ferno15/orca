@@ -1,0 +1,34 @@
+{% if services %}
+  <div class="service-grid">
+    {% for service in services %}
+      <article class="card service-card">
+        <h3 class="service-title">{{ service.label }}</h3>
+
+        <div class="service-counts">
+          <span class="cve-total">{{ service.cve_count }} CVE</span>
+          {% for severity, count in service.severity_counts.items() if count %}
+            <span class="chip sev-chip sev-{{ severity }}">{{ severity_labels[severity] }}: {{ count }}</span>
+          {% endfor %}
+        </div>
+
+        <ul class="service-facts">
+          <li>En KEV: <strong>{{ service.kev_count }}</strong></li>
+          <li>Con exploit: <strong>{{ service.exploit_count }}</strong> (remoto/web: {{ service.remote_exploit_count }})</li>
+          <li>EPSS máximo: <strong>{{ service.max_epss | percent }}</strong></li>
+        </ul>
+
+        {% set top = service.top %}
+        <div class="top-vector-box">
+          <span class="top-label">Vector principal</span>
+          <div class="top-line">
+            <span class="top-cve">{{ top.cve_id }}</span>
+            <span class="score-badge {{ top.score | score_tier }}">{{ top.score }}</span>
+          </div>
+          {% if top.summary %}<p class="top-summary">{{ top.summary }}</p>{% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="muted">Este escaneo no tiene servicios con CVE.</p>
+{% endif %}

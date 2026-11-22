@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}No encontrado · ORCA{% endblock %}
+
+{% block content %}
+  <section class="empty-state not-found">
+    <img class="empty-logo" src="/static/img/orca-emblem.png" width="120" height="120" alt="Emblema de ORCA">
+    <p class="empty-title">No encontrado (404)</p>
+    <p class="empty-text">{{ message }}</p>
+    <a class="btn btn-primary" href="/">Volver a Proyectos</a>
+  </section>
+{% endblock %}

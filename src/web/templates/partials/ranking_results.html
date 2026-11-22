@@ -1,0 +1,51 @@
+<div id="ranking-results" class="ranking-results">
+  <p class="results-count">Mostrando {{ rows | length }} de {{ total }} CVE</p>
+
+  {% if rows %}
+    <div class="table-scroll">
+      <table class="table ranking-table">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Puntuación</th>
+            <th scope="col">CVE</th>
+            <th scope="col">Servicio</th>
+            <th scope="col">Señales</th>
+            <th scope="col" class="num">EPSS</th>
+            <th scope="col" class="num">CVSS</th>
+            <th scope="col">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr class="ranking-row{% if row.dismissed %} is-dismissed{% endif %}" data-cve="{{ row.cve_id }}">
+              <td class="num">{{ row.position }}</td>
+              <td><span class="score-badge {{ row.score | score_tier }}">{{ row.score }}</span></td>
+              <td>
+                <a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{{ row.cve_id }}"
+                   target="_blank" rel="noopener noreferrer">{{ row.cve_id }}</a>
+              </td>
+              <td>
+                {% if row.port is not none %}{{ row.port }}/{{ row.protocol or '?' }}{% else %}—{% endif %}
+                {% if row.product or row.service %}<span class="muted-inline">{{ row.product or row.service }}</span>{% endif %}
+              </td>
+              <td class="signals">
+                {% if row.kev == 1 %}
+                  <span class="chip chip-kev">KEV{% if row.kev_ransomware == 'Known' %} · ransomware{% endif %}</span>
+                {% endif %}
+                {% if row.best_exploit_type %}
+                  <span class="chip chip-exploit exploit-{{ row.best_exploit_type }}">{{ exploit_type_labels.get(row.best_exploit_type, row.best_exploit_type) }}</span>
+                {% endif %}
+              </td>
+              <td class="num">{{ row.epss | percent }}</td>
+              <td class="num">{{ row.cvss | cvss }}</td>
+              <td><span class="chip status-chip status-{{ row.status }}">{{ status_labels.get(row.status, row.status) }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Ninguna CVE coincide con los filtros.</p>
+  {% endif %}
+</div>

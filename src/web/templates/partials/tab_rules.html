@@ -1,0 +1,28 @@
+{% if rule_findings %}
+  <div class="table-scroll">
+    <table class="table rules-table">
+      <thead>
+        <tr>
+          <th scope="col">Hallazgo</th>
+          <th scope="col">Severidad</th>
+          <th scope="col">Host:puerto</th>
+          <th scope="col">Descripción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for finding in rule_findings %}
+          <tr class="rule-row">
+            <td>{{ finding.title }}</td>
+            <td>
+              <span class="chip sev-chip sev-{{ finding.severity or 'none' }}">{{ severity_labels.get(finding.severity, finding.severity or '—') }}</span>
+            </td>
+            <td class="mono">{{ finding.ip }}{% if finding.port_number is not none %}:{{ finding.port_number }}/{{ finding.port_protocol or '?' }}{% endif %}</td>
+            <td>{{ finding.description or '' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="muted">No hay hallazgos de reglas en este escaneo.</p>
+{% endif %}

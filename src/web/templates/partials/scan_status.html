@@ -22,7 +22,9 @@
 {% endif %}
 
 {% if oob and not running %}
-  {# Al terminar: se reactiva el formulario y se actualiza la lista de escaneos #}
+  {# Al terminar: se reactiva el formulario y se actualizan la lista de escaneos
+     y el bloque de resultados (que pasa a mostrar el escaneo nuevo) #}
   {% include "partials/scan_form.html" %}
   {% include "partials/scan_list.html" %}
+  {% include "partials/scan_results.html" %}
 {% endif %}

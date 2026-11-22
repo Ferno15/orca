@@ -80,7 +80,7 @@ def run_nmap(cmd, timeout=DEFAULT_TIMEOUT):
         raise NmapError("Nmap no está instalado o no está en el PATH.") from error
     except subprocess.TimeoutExpired as error:
         raise NmapError(
-            f"Nmap ha superado el tiempo máximo ({timeout // 60} min) y se ha detenido."
+            f"Nmap ha superado el tiempo máximo ({round(timeout / 60)} min) y se ha detenido."
         ) from error
 
     if result.returncode != 0:
