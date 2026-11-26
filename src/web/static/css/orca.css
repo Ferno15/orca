@@ -768,3 +768,51 @@ input:disabled { cursor: not-allowed; }
 
 .refresh-result p { margin: 0; }
 .refresh-changes { margin: 6px 0 0; padding-left: 18px; }
+
+/* --- Pestaña Cambios --- */
+
+.changes-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.changes-summary { margin: 0; font-size: 15px; }
+
+.changes-warning {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--medium);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: rgba(230, 192, 67, 0.1);
+}
+
+.change-section {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.change-section h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.change-section p { margin: 0; }
+.change-section.is-highlight { border-color: var(--high); }
+.change-section.is-kev { border-color: var(--critical); }
+.change-section.is-kev h3 { color: var(--critical); }
+
+.change-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+
+.cve-group + .cve-group { margin-top: 10px; }
+.cve-group-title { margin: 0 0 6px; color: var(--text-muted); font-size: 13px; }
+
+.chip-added { background: rgba(241, 134, 59, 0.16); color: var(--high); border: 1px solid rgba(241, 134, 59, 0.5); }
+.chip-removed { background: var(--surface); color: var(--text-muted); border: 1px solid var(--border); }
+
+.scan-changes { color: var(--text-muted); font-size: 13px; }
+
+.first-seen-list { margin-top: 8px; }
+.change-section .cve-group-title { margin-top: 10px; }

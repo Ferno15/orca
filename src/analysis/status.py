@@ -9,12 +9,12 @@ DISMISSED_STATUSES = {"falso_positivo", "descartado"}
 
 def _previous_scan_id(db, scan_id):
     # Escaneo inmediatamente anterior a scan_id en su proyecto (según get_scans), o None
-    for project in db.get_projects():
-        scan_ids = [scan["id"] for scan in db.get_scans(project["id"])]
-        if scan_id in scan_ids:
-            position = scan_ids.index(scan_id)
-            return scan_ids[position - 1] if position > 0 else None
-    return None
+    scan = db.get_scan(scan_id)
+    if scan is None:
+        return None
+    scan_ids = [item["id"] for item in db.get_scans(scan["project_id"])]
+    position = scan_ids.index(scan_id)
+    return scan_ids[position - 1] if position > 0 else None
 
 
 def _match_key(finding):

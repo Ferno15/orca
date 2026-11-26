@@ -1,0 +1,181 @@
+{% if not diff %}
+  <p class="muted">Es el primer escaneo del proyecto: no hay nada con lo que comparar.</p>
+{% else %}
+  {% set summary = diff.summary %}
+
+  <div class="changes-header">
+    <label class="scan-select">
+      <span>Comparar con</span>
+      <select name="compare"
+              onchange="htmx.ajax('GET', '{{ base_url }}/changes?compare=' + encodeURIComponent(this.value), {target: '#scan-results', swap: 'outerHTML'})">
+        {% for scan in compare_options %}
+          <option value="{{ scan.id }}"{% if scan.id == compare_id %} selected{% endif %}>
+            {{ scan.created_at | datetime }} · {{ scan.label }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="changes-summary"><strong>{{ summary.text }}</strong></p>
+  </div>
+
+  {% if diff.new_is_sentinel %}
+    <p class="changes-warning" role="status">
+      Escaneo Nivel 1: solo revisa los puertos ya conocidos y no detecta puertos nuevos. Para eso, lanza un Nivel 2.
+    </p>
+  {% endif %}
+  {% if not diff.new_range_known %}
+    <p class="changes-warning" role="status">
+      Este escaneo no guardó qué puertos revisó (es de una versión anterior de ORCA). Los puertos
+      que faltan respecto al anterior se cuentan como no comprobados, no como cerrados, y sus CVE
+      no se dan por desaparecidas.
+    </p>
+  {% endif %}
+
+  {% if not summary.has_changes %}
+    <p class="muted">Sin cambios respecto al escaneo del {{ diff.old_scan.created_at | datetime }}.</p>
+  {% endif %}
+
+  {% if diff.hosts_new or diff.hosts_gone %}
+    <section class="change-section">
+      <h3>Hosts</h3>
+      <ul class="change-list">
+        {% for ip in diff.hosts_new %}<li><span class="chip chip-added">Nuevo</span> <span class="mono">{{ ip }}</span></li>{% endfor %}
+        {% for ip in diff.hosts_gone %}<li><span class="chip chip-removed">Ya no responde</span> <span class="mono">{{ ip }}</span></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if diff.ports_new %}
+    <section class="change-section is-highlight">
+      <h3>Puertos nuevos <span class="muted-inline">Más superficie de ataque</span></h3>
+      <ul class="change-list">
+        {% for port in diff.ports_new %}
+          <li>
+            <span class="mono nowrap">{{ port.ip }}:{{ port.port }}/{{ port.protocol or '?' }}</span>
+            {{ port.service or '' }}
+            {% if port.product %}<span class="muted">· {{ port.product }}{% if port.version %} {{ port.version }}{% endif %}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if diff.ports_first_seen or diff.cves_first_seen %}
+    <section class="change-section">
+      <h3>Vistos por primera vez</h3>
+      <p class="muted">El escaneo anterior no comprobó estos puertos, así que no se puede saber si son nuevos.</p>
+      {% if diff.ports_first_seen %}
+        <ul class="change-list first-seen-list">
+          {% for port in diff.ports_first_seen %}
+            <li>
+              <span class="mono nowrap">{{ port.ip }}:{{ port.port }}/{{ port.protocol or '?' }}</span>
+              {{ port.service or '' }}
+              {% if port.product %}<span class="muted">· {{ port.product }}{% if port.version %} {{ port.version }}{% endif %}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if diff.cves_first_seen %}
+        <p class="cve-group-title">Sus CVE</p>
+        <ul class="change-list">
+          {% for cve in diff.cves_first_seen %}
+            <li>
+              <span class="chip sev-chip sev-{{ cve.severity or 'none' }}">{{ severity_labels.get(cve.severity, cve.severity or '—') }}</span>
+              <span class="mono">{{ cve.cve_id }}</span>
+              {% if cve.kev == 1 %}<span class="chip chip-kev">KEV</span>{% endif %}
+              <span class="muted">· {{ cve.ip }}{% if cve.port is not none %}:{{ cve.port }}/{{ cve.protocol or '?' }}{% endif %}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if diff.ports_gone %}
+    <section class="change-section">
+      <h3>Puertos que ya no responden</h3>
+      <ul class="change-list">
+        {% for port in diff.ports_gone %}
+          <li>
+            <span class="mono nowrap">{{ port.ip }}:{{ port.port }}/{{ port.protocol or '?' }}</span>
+            {{ port.service or '' }}
+            {% if port.product %}<span class="muted">· {{ port.product }}{% if port.version %} {{ port.version }}{% endif %}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if diff.ports_unchecked %}
+    <section class="change-section">
+      <h3>Puertos no comprobados: {{ diff.ports_unchecked | length }}</h3>
+      <p class="muted">Estaban abiertos en el escaneo anterior, pero este escaneo no los revisó, así que no se sabe si siguen abiertos. No se cuentan como cerrados ni sus CVE como desaparecidas.</p>
+    </section>
+  {% endif %}
+
+  {% if diff.services_changed %}
+    <section class="change-section">
+      <h3>Servicios que han cambiado</h3>
+      <ul class="change-list">
+        {% for change in diff.services_changed %}
+          <li>
+            <span class="mono nowrap">{{ change.ip }}:{{ change.port }}/{{ change.protocol or '?' }}</span>
+            {{ change.service or '' }}:
+            <span class="muted">{{ change.before.product or '—' }} {{ change.before.version or '' }}</span>
+            →
+            <strong>{{ change.after.product or '—' }} {{ change.after.version or '' }}</strong>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if cves_new_groups %}
+    <section class="change-section">
+      <h3>CVE nuevas</h3>
+      {% for group in cves_new_groups %}
+        <div class="cve-group">
+          <p class="cve-group-title mono">{{ group.label }}</p>
+          <ul class="change-list">
+            {% for cve in group.cves %}
+              <li>
+                <span class="chip sev-chip sev-{{ cve.severity or 'none' }}">{{ severity_labels.get(cve.severity, cve.severity or '—') }}</span>
+                <span class="mono">{{ cve.cve_id }}</span>
+                {% if cve.kev == 1 %}<span class="chip chip-kev">KEV</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if diff.cves_gone %}
+    <section class="change-section">
+      <h3>CVE que ya no aparecen</h3>
+      <ul class="change-list">
+        {% for cve in diff.cves_gone %}
+          <li>
+            <span class="mono">{{ cve.cve_id }}</span>
+            <span class="muted">· {{ cve.ip }}{% if cve.port is not none %}:{{ cve.port }}/{{ cve.protocol or '?' }}{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if diff.kev_new %}
+    <section class="change-section is-kev">
+      <h3>Nuevas en KEV</h3>
+      <ul class="change-list">
+        {% for cve in diff.kev_new %}
+          <li>
+            <span class="chip chip-kev">KEV</span>
+            <span class="mono">{{ cve.cve_id }}</span>
+            <span class="muted">· {{ cve.ip }}{% if cve.port is not none %}:{{ cve.port }}/{{ cve.protocol or '?' }}{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endif %}

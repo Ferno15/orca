@@ -91,8 +91,16 @@ def parse_nmap_xml(xml_path, db, project_id, scan_type="completo"):
     # Crea un escaneo, guarda en él los hosts "up" del XML y devuelve el id del escaneo
     root = ET.parse(xml_path).getroot()
 
+    # Puertos TCP que miró el escaneo: atributo services de <scaninfo protocol="tcp">
+    scanned_ports = None
+    for scaninfo_el in root.findall("scaninfo"):
+        if scaninfo_el.get("protocol") == "tcp":
+            scanned_ports = scaninfo_el.get("services")
+            break
+
     # Los argumentos de Nmap vienen en el atributo "args" de <nmaprun>
-    scan_id = db.add_scan(project_id, scan_type, nmap_args=root.get("args"))
+    scan_id = db.add_scan(project_id, scan_type, nmap_args=root.get("args"),
+                          scanned_ports=scanned_ports)
 
     for host_el in root.findall("host"):
         # Ignora por completo los hosts que no están "up"

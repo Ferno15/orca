@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS scan (
     project_id  INTEGER NOT NULL,
     type        TEXT NOT NULL CHECK (type IN ('completo', 'ligero')),
     nmap_args   TEXT,
+    -- Puertos TCP que miró el escaneo (atributo services de <scaninfo>, formato de Nmap)
+    scanned_ports TEXT,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (project_id) REFERENCES project(id)
 );

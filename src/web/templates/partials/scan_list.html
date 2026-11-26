@@ -7,6 +7,7 @@
           <th scope="col">Fecha</th>
           <th scope="col">Nivel</th>
           <th scope="col" class="num">CVE</th>
+          <th scope="col">Cambios</th>
         </tr>
       </thead>
       <tbody>
@@ -15,6 +16,7 @@
             <td>{{ scan.created_at | datetime }}</td>
             <td><span class="level-tag level-{{ scan.type }}">{{ scan.label }}</span></td>
             <td class="num scan-cves">{{ scan.cve_count }}</td>
+            <td class="scan-changes">{{ scan.changes }}</td>
           </tr>
         {% endfor %}
       </tbody>

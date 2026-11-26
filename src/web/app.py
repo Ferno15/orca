@@ -1,6 +1,7 @@
 """Aplicación web de ORCA (FastAPI + plantillas Jinja + HTMX)."""
 
 from datetime import datetime, timezone
+from typing import Optional
 from pathlib import Path
 
 import urllib.error
@@ -25,6 +26,7 @@ from src.analysis.ranking import (
     rank_findings,
     score_finding,
 )
+from src.analysis.diff import compare_scans
 from src.analysis.status import DISMISSED_STATUSES, STATUSES
 from src.analysis.summary import summarize_services
 from src.db.database import Database
@@ -158,12 +160,15 @@ def _scan_rows(db, project_id):
     # Escaneos del proyecto, del más reciente al más antiguo
     rows = []
     for scan in reversed(db.get_scans(project_id)):
+        # Cambios respecto al escaneo anterior ("—" en el primero)
+        diff = compare_scans(db, scan["id"])
         rows.append({
             "id": scan["id"],
             "created_at": scan["created_at"],
             "type": scan["type"],
             "label": LEVELS.get(scan["type"], scan["type"]),
             "cve_count": _cve_count(db, scan["id"]),
+            "changes": diff["summary"]["text"] if diff else "—",
         })
     return rows
 
@@ -189,7 +194,7 @@ def _default_scan_form():
 
 # --- Pestañas Resumen, Ranking y Reglas ---
 
-TABS = {"summary": "Resumen", "ranking": "Ranking", "rules": "Reglas"}
+TABS = {"summary": "Resumen", "ranking": "Ranking", "rules": "Reglas", "changes": "Cambios"}
 
 # Textos de la interfaz
 SEVERITY_LABELS = {
@@ -276,7 +281,47 @@ def _rules_data(db, scan_id):
     return {"rule_findings": db.get_rule_findings_detail(scan_id)}
 
 
-def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=None):
+def _port_label(ip, port, protocol, product=None):
+    # "10.0.0.5:22/tcp · OpenSSH"; sin puerto, solo la IP
+    where = f"{ip}:{port}/{protocol or '?'}" if port is not None else ip
+    return f"{where} · {product}" if product else where
+
+
+def _changes_data(db, project_id, scan_id, compare_id=None):
+    # Pestaña Cambios: comparación con el escaneo anterior (o con compare_id)
+    scans = db.get_scans(project_id)
+    position = [scan["id"] for scan in scans].index(scan_id)
+    # Escaneos más antiguos que el seleccionado, del más reciente al más antiguo
+    older = [
+        {"id": scan["id"], "created_at": scan["created_at"],
+         "label": LEVELS.get(scan["type"], scan["type"])}
+        for scan in reversed(scans[:position])
+    ]
+
+    # Solo se compara con escaneos más antiguos; cualquier otro, el anterior por defecto
+    if compare_id not in {scan["id"] for scan in older}:
+        compare_id = None
+    diff = compare_scans(db, scan_id, compare_id)
+
+    # CVE nuevas agrupadas por puerto (las listas ya vienen ordenadas)
+    groups = []
+    if diff:
+        for cve in diff["cves_new"]:
+            label = _port_label(cve["ip"], cve["port"], cve["protocol"], cve["product"])
+            if not groups or groups[-1]["label"] != label:
+                groups.append({"label": label, "cves": []})
+            groups[-1]["cves"].append(cve)
+
+    return {
+        "diff": diff,
+        "compare_options": older,
+        "compare_id": diff["old_scan"]["id"] if diff else None,
+        "cves_new_groups": groups,
+    }
+
+
+def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=None,
+                     compare_id=None):
     # Datos del bloque de resultados: selector de escaneo, pestañas y contenido
     scans = [
         {"id": scan["id"], "created_at": scan["created_at"],
@@ -304,6 +349,8 @@ def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=N
         context.update(_ranking_data(db, selected, **(ranking_filters or {})))
     elif tab == "rules":
         context.update(_rules_data(db, selected))
+    elif tab == "changes":
+        context.update(_changes_data(db, project["id"], selected, compare_id))
     else:
         context.update(_summary_data(db, selected))
     return context
@@ -622,6 +669,20 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
     async def rules_tab(project_id: int, scan_id: int, request: Request,
                         db: Database = Depends(get_db)):
         return render_results(request, db, project_id, scan_id, "rules")
+
+    @app.get("/projects/{project_id}/scans/{scan_id}/changes")
+    async def changes_tab(project_id: int, scan_id: int, request: Request,
+                          compare: Optional[int] = None, db: Database = Depends(get_db)):
+        # Los dos escaneos deben ser del proyecto de la URL (si no, 404)
+        project = _get_project(db, project_id)
+        _get_scan(db, project_id, scan_id)
+        if compare is not None:
+            _get_scan(db, project_id, compare)
+            if compare == scan_id:
+                compare = None
+        context = _results_context(db, project, scan_id, "changes", compare_id=compare)
+        context["oob"] = False
+        return templates.TemplateResponse(request, "partials/scan_results.html", context)
 
     # --- Panel de detalle de una CVE (fragmentos HTMX) ---
 

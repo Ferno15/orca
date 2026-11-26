@@ -6,6 +6,12 @@ from pathlib import Path
 # Ruta al esquema, relativa a la ubicación de este archivo
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
+# Columnas añadidas después de crear la BD: (tabla, columna, tipo). init_db las añade
+# a las bases de datos antiguas si les faltan, sin tocar los datos existentes.
+MIGRATIONS = [
+    ("scan", "scanned_ports", "TEXT"),
+]
+
 
 class Database:
     def __init__(self, db_path):
@@ -19,6 +25,17 @@ class Database:
         # Crea las tablas a partir de schema.sql
         with open(SCHEMA_PATH, encoding="utf-8") as f:
             self.conn.executescript(f.read())
+        self.conn.commit()
+        self._migrate()
+
+    def _migrate(self):
+        # CREATE TABLE IF NOT EXISTS no añade columnas a una tabla que ya existe:
+        # en las BD antiguas se añaden aquí las que falten (quedan a NULL)
+        for table, column, column_type in MIGRATIONS:
+            columns = {row["name"] for row in self.conn.execute(f"PRAGMA table_info({table})")}
+            if column not in columns:
+                # Nombres fijos de MIGRATIONS (nunca datos externos): no hay inyección
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
         self.conn.commit()
 
     def close(self):
@@ -42,10 +59,10 @@ class Database:
             (name, target, description),
         )
 
-    def add_scan(self, project_id, type, nmap_args=None):
+    def add_scan(self, project_id, type, nmap_args=None, scanned_ports=None):
         return self._insert(
-            "INSERT INTO scan (project_id, type, nmap_args) VALUES (?, ?, ?)",
-            (project_id, type, nmap_args),
+            "INSERT INTO scan (project_id, type, nmap_args, scanned_ports) VALUES (?, ?, ?, ?)",
+            (project_id, type, nmap_args, scanned_ports),
         )
 
     def add_host(self, scan_id, ip, hostname=None, mac=None, os=None,
@@ -151,6 +168,10 @@ class Database:
             "SELECT * FROM scan WHERE project_id = ? ORDER BY created_at, id",
             (project_id,),
         )
+
+    def get_scan(self, scan_id):
+        # Un escaneo por su id, o None si no existe
+        return self.conn.execute("SELECT * FROM scan WHERE id = ?", (scan_id,)).fetchone()
 
     def get_hosts(self, scan_id):
         return self._fetch_all("SELECT * FROM host WHERE scan_id = ?", (scan_id,))

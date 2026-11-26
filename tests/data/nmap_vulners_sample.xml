@@ -2,6 +2,7 @@
 <!DOCTYPE nmaprun>
 <!-- XML hecho a mano para los tests de vulners; sigue la estructura real de Nmap -->
 <nmaprun scanner="nmap" args="nmap -sV --script vulners -oX tests/data/nmap_vulners_sample.xml 10.0.0.5" version="7.94SVN" xmloutputversion="1.05">
+<scaninfo type="connect" protocol="tcp" numservices="1025" services="1-1024,9929"/>
 <host><status state="up" reason="echo-reply" reason_ttl="64"/>
 <address addr="10.0.0.5" addrtype="ipv4"/>
 <ports>
