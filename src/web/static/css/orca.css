@@ -744,6 +744,25 @@ input:disabled { cursor: not-allowed; }
 
 .source-actions { display: flex; align-items: center; gap: 12px; }
 
+/* --- IA local (Ollama) --- */
+
+.ai-section { display: grid; gap: 10px; }
+.ai-section h3 { margin-bottom: 0; }
+.ai-text {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ai-meta { font-size: 12px; }
+.ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ai-warning { margin: 0; color: var(--medium); font-size: 12px; }
+.ai-status { margin: 0; overflow-wrap: anywhere; }
+.ai-status .chip { margin-right: 6px; }
+
 /* --- Aviso de fuentes desactualizadas en la pantalla de Proyecto --- */
 
 .stale-warning {

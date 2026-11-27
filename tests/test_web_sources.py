@@ -10,6 +10,7 @@ from src.db.database import Database
 from src.enrichment import sources
 from src.pipeline import process_scan_xml
 from src.web.app import create_app
+from tests.ai_fakes import FakeAIClient
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 VULNERS_XML = DATA_DIR / "nmap_vulners_sample.xml"
@@ -29,7 +30,9 @@ def env(tmp_path):
     data_dir = tmp_path / "data"
     data_dir.mkdir()
     db_path = tmp_path / "orca.db"
-    app = create_app(db_path, data_dir=data_dir, scans_dir=tmp_path / "scans")
+    # Cliente de IA falso: la página de fuentes comprueba Ollama y no debe llamar al real
+    app = create_app(db_path, data_dir=data_dir, scans_dir=tmp_path / "scans",
+                     ai_client=FakeAIClient())
     return {"client": TestClient(app), "db_path": db_path, "data_dir": data_dir}
 
 

@@ -22,7 +22,8 @@ class Database:
         self.conn.execute("PRAGMA foreign_keys = ON")
 
     def init_db(self):
-        # Crea las tablas a partir de schema.sql
+        # Crea las tablas a partir de schema.sql. Como usa CREATE ... IF NOT EXISTS, las
+        # tablas nuevas (p. ej. ai_suggestion) también se crean en las BD antiguas.
         with open(SCHEMA_PATH, encoding="utf-8") as f:
             self.conn.executescript(f.read())
         self.conn.commit()
@@ -113,6 +114,14 @@ class Database:
         self.conn.commit()
         return cursor.rowcount == 1
 
+    def add_ai_suggestion(self, kind, model, content, finding_id=None, scan_id=None):
+        # kind 'cve' (con finding_id) o 'scan' (con scan_id); lo comprueba el CHECK
+        return self._insert(
+            "INSERT INTO ai_suggestion (finding_id, scan_id, kind, model, content) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (finding_id, scan_id, kind, model, content),
+        )
+
     # --- Actualizaciones ---
 
     def update_finding_kev(self, finding_id, kev, date_added=None, ransomware=None,
@@ -181,6 +190,21 @@ class Database:
 
     def get_services(self, port_id):
         return self._fetch_all("SELECT * FROM service WHERE port_id = ?", (port_id,))
+
+    def get_service(self, service_id):
+        # Un servicio por su id, o None si no existe
+        return self.conn.execute(
+            "SELECT * FROM service WHERE id = ?", (service_id,)
+        ).fetchone()
+
+    def get_latest_ai_suggestion(self, finding_id):
+        # Sugerencia de la IA más reciente del finding (kind 'cve'), o None.
+        # El id desempata las generadas en el mismo segundo.
+        return self.conn.execute(
+            "SELECT * FROM ai_suggestion WHERE kind = 'cve' AND finding_id = ? "
+            "ORDER BY created_at DESC, id DESC LIMIT 1",
+            (finding_id,),
+        ).fetchone()
 
     def get_findings(self, host_id):
         return self._fetch_all("SELECT * FROM finding WHERE host_id = ?", (host_id,))

@@ -1,0 +1,15 @@
+{# Estado de la IA local en "Fuentes de datos". La URL y el modelo solo se configuran
+   con variables de entorno: aquí únicamente se muestran. #}
+<article id="source-ai" class="card source-card{% if not ai_status.available %} is-stale{% endif %}">
+  <header class="card-header">
+    <h2 class="card-title">IA local (Ollama)</h2>
+    <p class="card-description">Modelo local que sugiere cómo verificar cada CVE. Se configura con las variables ORCA_OLLAMA_URL, ORCA_OLLAMA_MODEL y ORCA_OLLAMA_TIMEOUT.</p>
+  </header>
+
+  {% if ai_status.available %}
+    <p class="ai-status"><span class="chip chip-fresh">Disponible</span> {{ ai_status.model }} · {{ ai_status.url }}</p>
+  {% else %}
+    <p class="ai-status"><span class="chip chip-stale">No disponible</span> {{ ai_status.model }} · {{ ai_status.url }}</p>
+    <p class="source-message is-error" role="status">{{ ai_status.reason }}</p>
+  {% endif %}
+</article>

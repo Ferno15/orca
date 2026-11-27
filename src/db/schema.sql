@@ -100,3 +100,22 @@ CREATE TABLE IF NOT EXISTS exploit (
     FOREIGN KEY (finding_id) REFERENCES finding(id),
     UNIQUE (finding_id, edb_id)
 );
+
+-- Sugerencias de la IA local. kind 'cve': de un finding (finding_id);
+-- kind 'scan': de un escaneo entero (scan_id). Cada regeneración añade una fila.
+CREATE TABLE IF NOT EXISTS ai_suggestion (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    finding_id  INTEGER,
+    scan_id     INTEGER,
+    kind        TEXT NOT NULL CHECK (kind IN ('cve', 'scan')),
+    model       TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (finding_id) REFERENCES finding(id),
+    FOREIGN KEY (scan_id) REFERENCES scan(id),
+    CHECK ((kind = 'cve' AND finding_id IS NOT NULL)
+           OR (kind = 'scan' AND scan_id IS NOT NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_suggestion_finding ON ai_suggestion (finding_id);
+CREATE INDEX IF NOT EXISTS idx_ai_suggestion_scan ON ai_suggestion (scan_id);

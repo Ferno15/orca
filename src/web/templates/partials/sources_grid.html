@@ -20,5 +20,8 @@
     {% for source in sources %}
       {% include "partials/source_card.html" %}
     {% endfor %}
+    {% if ai_status %}
+      {% include "partials/ai_status_card.html" %}
+    {% endif %}
   </div>
 </section>

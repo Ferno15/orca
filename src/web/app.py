@@ -1,5 +1,6 @@
 """Aplicación web de ORCA (FastAPI + plantillas Jinja + HTMX)."""
 
+import os
 from datetime import datetime, timezone
 from typing import Optional
 from pathlib import Path
@@ -15,6 +16,8 @@ from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from src.ai import ollama
+from src.ai.suggestions import generate_cve_suggestion, latest_cve_suggestion
 from src.analysis.ranking import (
     CVSS_MAX,
     EPSS_MAX,
@@ -361,6 +364,10 @@ def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=N
 # Longitud máxima de las notas del auditor
 NOTES_MAX_LENGTH = 5000
 
+# Segundos que HTMX espera de más sobre ORCA_OLLAMA_TIMEOUT: así siempre llega antes
+# la respuesta del servidor (con el error de tiempo agotado) que el corte del navegador
+AI_HTMX_MARGIN = 15
+
 KEV_RANSOMWARE_LABELS = {
     "Known": "Sí, usada en campañas de ransomware",
     "Unknown": "No consta",
@@ -376,7 +383,18 @@ def _get_cve_finding(db, project_id, finding_id):
     raise HTTPException(status_code=404, detail="Hallazgo no encontrado")
 
 
-def _detail_context(db, project, finding, form=None, saved=False):
+def _ai_context(db, finding_id, ai_client, error=None):
+    # Datos de la sección "Sugerencia de la IA": la más reciente (o None), el modelo y
+    # el tiempo máximo de la petición de HTMX (el del servidor más un margen)
+    return {
+        "ai_suggestion": latest_cve_suggestion(db, finding_id),
+        "ai_model": ai_client.model,
+        "ai_error": error,
+        "ai_htmx_timeout_ms": int((ai_client.timeout + AI_HTMX_MARGIN) * 1000),
+    }
+
+
+def _detail_context(db, project, finding, form=None, saved=False, ai_client=None):
     # Datos del panel de detalle: puntuación con desglose, KEV, EPSS, exploits y revisión
     exploits = db.get_exploits(finding["id"])
     result = score_finding(finding, exploits)
@@ -398,7 +416,8 @@ def _detail_context(db, project, finding, form=None, saved=False):
         for key, label, maximum in maxima
     ]
 
-    return {
+    context = _ai_context(db, finding["id"], ai_client) if ai_client is not None else {}
+    return context | {
         "project": project,
         "finding": finding,
         "exploits": exploits,
@@ -457,10 +476,41 @@ def _update_one_source(key, data_dir):
     return {"ok": True, "text": f"{name} actualizada."}
 
 
-def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runner=None):
+# --- IA local (Ollama) ---
+
+def _env_timeout(name, default):
+    # Segundos de una variable de entorno; si falta o no es un número positivo, default
+    try:
+        value = float(os.environ.get(name, ""))
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+def _ai_client_from_env():
+    # Cliente de Ollama configurado SOLO con variables de entorno (nunca desde la web)
+    return ollama.OllamaClient(
+        url=os.environ.get("ORCA_OLLAMA_URL") or ollama.DEFAULT_URL,
+        model=os.environ.get("ORCA_OLLAMA_MODEL") or ollama.DEFAULT_MODEL,
+        timeout=_env_timeout("ORCA_OLLAMA_TIMEOUT", ollama.DEFAULT_TIMEOUT),
+    )
+
+
+def _ai_status(ai_client):
+    # Estado de Ollama para "Fuentes de datos"; status() no lanza, pero por si acaso
+    # un fallo inesperado nunca debe tumbar la página
+    try:
+        return ai_client.status()
+    except Exception as error:  # noqa: BLE001 - se muestra como "no disponible"
+        return {"available": False, "reason": f"Error al comprobar Ollama: {error}",
+                "model": ai_client.model, "url": ai_client.url}
+
+
+def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runner=None,
+               ai_client=None):
     # Crea la aplicación sobre la base de datos indicada (y la inicializa).
-    # data_dir, scans_dir y nmap_runner son para los tests: en uso normal, None
-    # (rutas por defecto y Nmap real).
+    # data_dir, scans_dir, nmap_runner y ai_client son para los tests: en uso normal,
+    # None (rutas por defecto, Nmap real y Ollama según las variables de entorno).
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db = Database(db_path)
@@ -475,6 +525,7 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
     app.state.scans_dir = scans_dir or DEFAULT_SCANS_DIR
     app.state.nmap_runner = nmap_runner or run_nmap
     app.state.scan_jobs = ScanJobs()
+    app.state.ai_client = ai_client or _ai_client_from_env()
     # Servidor de uvicorn (lo guarda __main__.py); None en los tests
     app.state.server = None
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -692,8 +743,36 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         project = _get_project(db, project_id)
         finding = _get_cve_finding(db, project_id, finding_id)
         return templates.TemplateResponse(
-            request, "partials/detail_panel.html", _detail_context(db, project, finding)
+            request, "partials/detail_panel.html",
+            _detail_context(db, project, finding, ai_client=app.state.ai_client),
         )
+
+    @app.post("/projects/{project_id}/findings/{finding_id}/ai-suggestion")
+    async def suggest_verification(project_id: int, finding_id: int, request: Request,
+                                   db: Database = Depends(get_db)):
+        # Genera (o regenera) la sugerencia de la IA y devuelve solo su sección.
+        # Si Ollama falla, la sección muestra el motivo: nunca un 500 por su culpa.
+        project = _get_project(db, project_id)
+        finding = _get_cve_finding(db, project_id, finding_id)
+        db_path, ai_client = app.state.db_path, app.state.ai_client
+
+        def run():
+            # En un hilo del threadpool (la IA tarda), con su propia conexión a SQLite
+            thread_db = Database(db_path)
+            try:
+                generate_cve_suggestion(thread_db, finding, ai_client)
+            finally:
+                thread_db.close()
+
+        error = None
+        try:
+            await run_in_threadpool(run)
+        except ollama.OllamaError as exc:
+            error = str(exc)
+
+        context = {"project": project, "finding": finding}
+        context.update(_ai_context(db, finding_id, ai_client, error=error))
+        return templates.TemplateResponse(request, "partials/ai_suggestion.html", context)
 
     @app.post("/projects/{project_id}/findings/{finding_id}/review")
     async def review_finding(
@@ -719,7 +798,9 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
             # Se vuelve a mostrar el panel con lo escrito y los errores
             return templates.TemplateResponse(
                 request, "partials/detail_panel.html",
-                _detail_context(db, project, finding, form=form), status_code=422,
+                _detail_context(db, project, finding, form=form,
+                                ai_client=app.state.ai_client),
+                status_code=422,
             )
 
         db.update_finding_review(finding_id, status, notes)
@@ -727,7 +808,8 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         # El evento hace que la tabla del ranking se recargue con los filtros actuales
         return templates.TemplateResponse(
             request, "partials/detail_panel.html",
-            _detail_context(db, project, finding, saved=True),
+            _detail_context(db, project, finding, saved=True,
+                            ai_client=app.state.ai_client),
             headers={"HX-Trigger": "ranking-refresh"},
         )
 
@@ -771,16 +853,23 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
 
     # --- Fuentes de datos ---
 
-    def sources_context(messages=None):
+    def sources_context(messages=None, ai_status=None):
         return {
             "sources": sources.get_sources_status(app.state.data_dir),
             "messages": messages or {},
+            "ai_status": ai_status,
             "active": "sources",
         }
 
+    async def check_ai():
+        # Estado de Ollama en el threadpool (como mucho STATUS_TIMEOUT s, sin bloquear)
+        return await run_in_threadpool(_ai_status, app.state.ai_client)
+
     @app.get("/sources")
     async def sources_page(request: Request):
-        return templates.TemplateResponse(request, "sources.html", sources_context())
+        return templates.TemplateResponse(
+            request, "sources.html", sources_context(ai_status=await check_ai())
+        )
 
     @app.post("/sources/update-all")
     async def update_all_sources(request: Request):
@@ -792,7 +881,9 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         # La descarga va en el threadpool para no bloquear la aplicación
         messages = await run_in_threadpool(run)
         template = "partials/sources_grid.html" if _is_htmx(request) else "sources.html"
-        return templates.TemplateResponse(request, template, sources_context(messages))
+        return templates.TemplateResponse(
+            request, template, sources_context(messages, ai_status=await check_ai())
+        )
 
     @app.post("/sources/{key}/update")
     async def update_one_source(key: str, request: Request):
@@ -804,6 +895,7 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         if _is_htmx(request):
             context["source"] = next(s for s in context["sources"] if s["key"] == key)
             return templates.TemplateResponse(request, "partials/source_card.html", context)
+        context["ai_status"] = await check_ai()
         return templates.TemplateResponse(request, "sources.html", context)
 
     # --- Cerrar ORCA y comprobación de instancia ---

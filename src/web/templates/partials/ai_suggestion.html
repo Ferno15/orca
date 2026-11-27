@@ -1,0 +1,30 @@
+{# Sección "Sugerencia de la IA" del panel de detalle. La respuesta de la IA se pinta
+   con autoescapado (nunca con |safe ni como Markdown); los saltos de línea los
+   respeta el CSS (white-space: pre-wrap). #}
+{% set ai_url = "/projects/" ~ project.id ~ "/findings/" ~ finding.id ~ "/ai-suggestion" %}
+<section id="ai-suggestion" class="detail-section ai-section">
+  <h3>Sugerencia de la IA</h3>
+
+  {% if ai_error %}
+    <p class="source-message is-error" role="alert">No se ha podido generar la sugerencia: {{ ai_error }}</p>
+  {% endif %}
+
+  {% if ai_suggestion %}
+    <p class="ai-text">{{ ai_suggestion.content }}</p>
+    <p class="ai-meta muted">Modelo {{ ai_suggestion.model }} · {{ ai_suggestion.created_at | datetime }}</p>
+  {% endif %}
+
+  <div class="ai-actions">
+    <button type="button" class="btn {{ 'btn-ghost' if ai_suggestion else 'btn-primary' }}"
+            hx-post="{{ ai_url }}" hx-target="#ai-suggestion" hx-swap="outerHTML"
+            hx-indicator="#ai-indicator" hx-disabled-elt="this"
+            hx-request='{"timeout": {{ ai_htmx_timeout_ms }} }'>
+      {{ 'Regenerar' if ai_suggestion else 'Sugerir verificación' }}
+    </button>
+    <span id="ai-indicator" class="htmx-indicator updating" role="status">
+      <span class="spinner" aria-hidden="true"></span> Generando sugerencia… (puede tardar hasta un minuto)
+    </span>
+  </div>
+
+  <p class="ai-warning">Sugerencia generada por IA local ({{ ai_suggestion.model if ai_suggestion else ai_model }}): puede contener errores, verifícala.</p>
+</section>
