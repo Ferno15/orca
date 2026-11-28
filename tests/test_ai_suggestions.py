@@ -75,6 +75,10 @@ def test_generate_uses_prompt_and_saves(db, finding):
     assert suggestion["content"] == "4. Prioridad: media"
     assert suggestion["model"] == "modelo-falso"
     assert client.calls[0]["system"] == SYSTEM_PROMPT
+    # El flujo CVE no cambia: sin options ni timeout propios
+    assert client.calls[0]["options"] is None
+    assert client.calls[0]["timeout"] is None
+    assert client.calls[0]["response_format"] is None
     assert "CVE: CVE-2016-6210" in client.calls[0]["user"]
     assert "información adicional: Ubuntu Linux; protocol 2.0" in client.calls[0]["user"]
 

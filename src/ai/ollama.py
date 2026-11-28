@@ -13,6 +13,13 @@ STATUS_TIMEOUT = 3
 # Opciones de generación: respuestas cortas y poco creativas
 CHAT_OPTIONS = {"temperature": 0.2, "num_predict": 400, "num_ctx": 2048}
 
+# Análisis del objetivo (escaneo): la IA solo devuelve un JSON corto, pero el mensaje
+# system es largo, así que necesita más contexto que el de CVE (con 2048 Ollama
+# descartaba el principio, es decir, el mensaje system). Valores de partida: hay que
+# medirlos con el modelo real.
+SCAN_CHAT_OPTIONS = {"temperature": 0.2, "num_predict": 800, "num_ctx": 4096}
+SCAN_TIMEOUT = 180
+
 
 class OllamaError(Exception):
     """Error al hablar con Ollama; el mensaje (en español) se muestra en la interfaz."""
@@ -89,8 +96,11 @@ class OllamaClient:
             text = None
         return str(text or response.text or "")[:200]
 
-    def chat(self, system, user):
-        # Envía la conversación (sin streaming) y devuelve (texto, modelo)
+    def chat(self, system, user, options=None, timeout=None, response_format=None):
+        # Envía la conversación (sin streaming) y devuelve (texto, modelo).
+        # options y timeout sustituyen a CHAT_OPTIONS y self.timeout si se pasan;
+        # response_format="json" hace que Ollama fuerce una respuesta JSON válida.
+        timeout = timeout or self.timeout
         payload = {
             "model": self.model,
             "messages": [
@@ -98,9 +108,11 @@ class OllamaClient:
                 {"role": "user", "content": user},
             ],
             "stream": False,
-            "options": CHAT_OPTIONS,
+            "options": options or CHAT_OPTIONS,
         }
-        response = self._request("POST", "/api/chat", self.timeout, json=payload)
+        if response_format == "json":
+            payload["format"] = "json"
+        response = self._request("POST", "/api/chat", timeout, json=payload)
 
         if response.status_code == 404:
             # Ollama responde 404 con "model '...' not found" si no está descargado

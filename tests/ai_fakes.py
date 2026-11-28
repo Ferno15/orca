@@ -14,8 +14,9 @@ class FakeAIClient:
         self.timeout = timeout
         self.calls = []
 
-    def chat(self, system, user):
-        self.calls.append({"system": system, "user": user})
+    def chat(self, system, user, options=None, timeout=None, response_format=None):
+        self.calls.append({"system": system, "user": user, "options": options,
+                           "timeout": timeout, "response_format": response_format})
         if self.error is not None:
             raise self.error
         content = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]

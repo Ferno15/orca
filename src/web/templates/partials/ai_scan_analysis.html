@@ -1,0 +1,90 @@
+{# Sección "Análisis del objetivo (IA)" de la pestaña Resumen.
+   Arriba, los vectores: datos de ORCA calculados desde la BD, sin IA.
+   Debajo, el razonamiento de la IA (JSON validado): encadenamientos e hipótesis de
+   escalada. Todo se pinta con autoescapado (nunca con |safe). Si la IA falla, se
+   muestra el motivo sin ocultar los vectores. #}
+<section id="ai-scan-analysis" class="ai-section ai-scan">
+  <h3>Análisis del objetivo (IA)</h3>
+
+  {% if scan_vectors %}
+    <p class="muted">Los {{ scan_vectors | length }} vectores más prioritarios del ranking (datos de ORCA, sin IA):</p>
+    <ol class="ai-vectors">
+      {% for vector in scan_vectors %}
+        <li class="ai-vector">
+          <div class="ai-vector-head">
+            <span class="mono">{{ vector.cve_id }}</span>
+            <span class="score-badge {{ vector.score | score_tier }}">{{ vector.score }}</span>
+            <span class="muted">{{ vector.service }}</span>
+          </div>
+          {% if vector.description %}<p class="ai-vector-text">{{ vector.description }}</p>{% endif %}
+          <ul class="ai-vector-facts">
+            <li>EPSS: {% if vector.epss is not none %}<strong>{{ vector.epss_percent }} %</strong> ({{ vector.epss_label }}){% else %}—{% endif %}</li>
+            <li>KEV:
+              {% if vector.kev == 1 %}<span class="chip chip-kev">Sí</span>{% if vector.kev_ransomware %} · usada en ransomware{% endif %}
+              {% elif vector.kev == 0 %}No
+              {% else %}No comprobado{% endif %}
+            </li>
+            <li>Exploits/PoC:
+              {% for exploit_type, edb_ids in vector.exploits_by_type %}
+                <span class="chip chip-exploit">{{ exploit_type_labels.get(exploit_type, exploit_type) }}</span>
+                <span class="mono">{% for edb_id in edb_ids %}EDB-ID {{ edb_id }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+              {% else %}
+                ninguno público
+              {% endfor %}
+            </li>
+          </ul>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="muted">Este escaneo no tiene vulnerabilidades con CVE que analizar.</p>
+  {% endif %}
+
+  {% if scan_ai_error %}
+    <p class="source-message is-error" role="alert">No se ha podido generar el análisis: {{ scan_ai_error }}</p>
+  {% endif %}
+
+  {% if scan_ai_suggestion and not scan_ai_analysis %}
+    <p class="source-message is-error" role="status">El último análisis guardado no tiene el formato actual: regéneralo.</p>
+  {% endif %}
+
+  {% if scan_ai_analysis %}
+    {# Cuatro bloques en orden fijo; los que la IA devuelve vacíos se omiten #}
+    {% set blocks = [
+      ("Qué verificar", scan_ai_analysis.verificacion),
+      ("Encadenamientos", scan_ai_analysis.encadenamientos),
+      ("Hipótesis de escalada (a investigar)", scan_ai_analysis.escalada),
+    ] %}
+    <div class="ai-reasoning">
+      {% if scan_ai_analysis.por_donde_empezar %}
+        <h4>Por dónde empezar</h4>
+        <p class="ai-start">{{ scan_ai_analysis.por_donde_empezar }}</p>
+      {% endif %}
+      {% for title, items in blocks if items %}
+        <h4>{{ title }}</h4>
+        <ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% endfor %}
+      {% if not scan_ai_analysis.por_donde_empezar and not (blocks | selectattr(1) | list) %}
+        <p class="muted">La IA no ha encontrado base en los datos para proponer nada concreto.</p>
+      {% endif %}
+      <p class="muted">Desde un escaneo externo (versiones y CVE) no se puede confirmar una ruta a root.</p>
+    </div>
+    <p class="ai-meta muted">Modelo {{ scan_ai_suggestion.model }} · {{ scan_ai_suggestion.created_at | datetime }}</p>
+  {% endif %}
+
+  {% if scan_vectors %}
+    <div class="ai-actions">
+      <button type="button" class="btn {{ 'btn-ghost' if scan_ai_analysis else 'btn-primary' }}"
+              hx-post="{{ scan_ai_url }}" hx-target="#ai-scan-analysis" hx-swap="outerHTML"
+              hx-indicator="#ai-scan-indicator" hx-disabled-elt="this"
+              hx-request='{"timeout": {{ scan_ai_htmx_timeout_ms }} }'>
+        {{ 'Regenerar' if scan_ai_analysis else 'Generar análisis' }}
+      </button>
+      <span id="ai-scan-indicator" class="htmx-indicator updating" role="status">
+        <span class="spinner" aria-hidden="true"></span> Generando análisis… (puede tardar unos minutos)
+      </span>
+    </div>
+
+    <p class="ai-warning">Razonamiento generado por IA local ({{ scan_ai_suggestion.model if scan_ai_analysis else scan_ai_model }}): puede contener errores, verifícalo.</p>
+  {% endif %}
+</section>

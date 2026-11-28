@@ -197,9 +197,16 @@ class Database:
             "SELECT * FROM service WHERE id = ?", (service_id,)
         ).fetchone()
 
-    def get_latest_ai_suggestion(self, finding_id):
-        # Sugerencia de la IA más reciente del finding (kind 'cve'), o None.
+    def get_latest_ai_suggestion(self, finding_id=None, scan_id=None):
+        # Sugerencia de la IA más reciente del finding (kind 'cve') o, si se pasa
+        # scan_id, del escaneo (kind 'scan'); None si no hay.
         # El id desempata las generadas en el mismo segundo.
+        if scan_id is not None:
+            return self.conn.execute(
+                "SELECT * FROM ai_suggestion WHERE kind = 'scan' AND scan_id = ? "
+                "ORDER BY created_at DESC, id DESC LIMIT 1",
+                (scan_id,),
+            ).fetchone()
         return self.conn.execute(
             "SELECT * FROM ai_suggestion WHERE kind = 'cve' AND finding_id = ? "
             "ORDER BY created_at DESC, id DESC LIMIT 1",

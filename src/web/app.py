@@ -17,7 +17,14 @@ from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.ai import ollama
-from src.ai.suggestions import generate_cve_suggestion, latest_cve_suggestion
+from src.ai.suggestions import (
+    generate_cve_suggestion,
+    generate_scan_suggestion,
+    latest_cve_suggestion,
+    latest_scan_suggestion,
+    scan_vectors,
+    stored_scan_analysis,
+)
 from src.analysis.ranking import (
     CVSS_MAX,
     EPSS_MAX,
@@ -324,7 +331,7 @@ def _changes_data(db, project_id, scan_id, compare_id=None):
 
 
 def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=None,
-                     compare_id=None):
+                     compare_id=None, ai_client=None):
     # Datos del bloque de resultados: selector de escaneo, pestañas y contenido
     scans = [
         {"id": scan["id"], "created_at": scan["created_at"],
@@ -356,6 +363,8 @@ def _results_context(db, project, scan_id=None, tab="summary", ranking_filters=N
         context.update(_changes_data(db, project["id"], selected, compare_id))
     else:
         context.update(_summary_data(db, selected))
+        if ai_client is not None:
+            context.update(_ai_scan_context(db, project["id"], selected, ai_client))
     return context
 
 
@@ -391,6 +400,25 @@ def _ai_context(db, finding_id, ai_client, error=None):
         "ai_model": ai_client.model,
         "ai_error": error,
         "ai_htmx_timeout_ms": int((ai_client.timeout + AI_HTMX_MARGIN) * 1000),
+    }
+
+
+def _ai_scan_context(db, project_id, scan_id, ai_client, error=None):
+    # Datos de la sección "Análisis del objetivo (IA)" de la pestaña Resumen
+    # (partials/ai_scan_analysis.html): los vectores (datos de ORCA, sin IA, recalculados
+    # cada vez) y el último razonamiento guardado de la IA
+    suggestion = latest_scan_suggestion(db, scan_id)
+    return {
+        "scan_ai_section": True,
+        "scan_vectors": scan_vectors(db, scan_id),
+        "scan_ai_suggestion": suggestion,
+        "scan_ai_analysis": stored_scan_analysis(suggestion),
+        "scan_ai_model": ai_client.model,
+        "scan_ai_error": error,
+        # El análisis usa su propio tiempo máximo (ollama.SCAN_TIMEOUT)
+        "scan_ai_htmx_timeout_ms": int((ollama.SCAN_TIMEOUT + AI_HTMX_MARGIN) * 1000),
+        "scan_ai_url": f"/projects/{project_id}/scans/{scan_id}/ai-analysis",
+        "exploit_type_labels": EXPLOIT_TYPE_LABELS,
     }
 
 
@@ -591,7 +619,8 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         if job is not None and job["status"] == "done":
             # Mismo criterio que la lista de escaneos: sin falsos positivos ni descartados
             job["cve_count"] = _cve_count(db, job["scan_id"])
-        context = _results_context(db, project) if include_results else {}
+        context = (_results_context(db, project, ai_client=app.state.ai_client)
+                   if include_results else {})
         return context | {
             "project": project,
             "scans": _scan_rows(db, project["id"]),
@@ -693,7 +722,8 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         # Bloque de resultados del escaneo; el escaneo debe ser de ese proyecto
         project = _get_project(db, project_id)
         _get_scan(db, project_id, scan_id)
-        context = _results_context(db, project, scan_id, tab, ranking_filters)
+        context = _results_context(db, project, scan_id, tab, ranking_filters,
+                                   ai_client=app.state.ai_client)
         context["oob"] = False
         return templates.TemplateResponse(request, "partials/scan_results.html", context)
 
@@ -774,6 +804,34 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         context.update(_ai_context(db, finding_id, ai_client, error=error))
         return templates.TemplateResponse(request, "partials/ai_suggestion.html", context)
 
+    @app.post("/projects/{project_id}/scans/{scan_id}/ai-analysis")
+    async def analyze_scan(project_id: int, scan_id: int, request: Request,
+                           db: Database = Depends(get_db)):
+        # Genera (o regenera) el análisis del objetivo de la IA y devuelve solo su
+        # sección. Si Ollama falla o la respuesta no es el JSON esperado, la sección
+        # muestra el motivo (y los vectores siguen visibles): nunca un 500.
+        project = _get_project(db, project_id)
+        _get_scan(db, project_id, scan_id)
+        db_path, ai_client = app.state.db_path, app.state.ai_client
+
+        def run():
+            # En un hilo del threadpool (la IA tarda), con su propia conexión a SQLite
+            thread_db = Database(db_path)
+            try:
+                generate_scan_suggestion(thread_db, scan_id, ai_client)
+            finally:
+                thread_db.close()
+
+        error = None
+        try:
+            await run_in_threadpool(run)
+        except ollama.OllamaError as exc:
+            error = str(exc)
+
+        context = {"project": project}
+        context.update(_ai_scan_context(db, project_id, scan_id, ai_client, error=error))
+        return templates.TemplateResponse(request, "partials/ai_scan_analysis.html", context)
+
     @app.post("/projects/{project_id}/findings/{finding_id}/review")
     async def review_finding(
         project_id: int,
@@ -846,7 +904,8 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
         if tab == "ranking":
             filters = {"service": service, "status": status,
                        "include_dismissed": include_dismissed == "1"}
-        context = _results_context(db, project, scan_id, tab, filters)
+        context = _results_context(db, project, scan_id, tab, filters,
+                                   ai_client=app.state.ai_client)
         context.update({"oob": False, "refresh_result": result,
                         "source_labels": SOURCE_LABELS})
         return templates.TemplateResponse(request, "partials/scan_results.html", context)

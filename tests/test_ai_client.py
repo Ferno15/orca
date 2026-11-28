@@ -5,6 +5,8 @@ import pytest
 
 from src.ai.ollama import (
     CHAT_OPTIONS,
+    SCAN_CHAT_OPTIONS,
+    SCAN_TIMEOUT,
     STATUS_TIMEOUT,
     OllamaClient,
     OllamaError,
@@ -53,6 +55,55 @@ def test_chat_returns_text_and_model():
         {"role": "system", "content": "sistema"},
         {"role": "user", "content": "usuario"},
     ]
+
+
+def _ok_handler(seen):
+    # Respuesta correcta que guarda el cuerpo enviado y el tiempo de lectura usado
+    def handler(request):
+        seen["body"] = json.loads(request.content)
+        seen["read_timeout"] = request.extensions["timeout"]["read"]
+        return httpx.Response(200, json={"model": "m", "message": {"content": "ok"}})
+
+    return handler
+
+
+def test_chat_without_overrides_uses_defaults():
+    # Sin options ni timeout: CHAT_OPTIONS y el timeout del cliente (flujo CVE)
+    seen = {}
+    _client(_ok_handler(seen), timeout=90).chat("s", "u")
+
+    assert seen["body"]["options"] == CHAT_OPTIONS
+    assert seen["read_timeout"] == 90
+    assert "format" not in seen["body"]
+
+
+def test_chat_json_format_adds_format_to_payload():
+    seen = {}
+    _client(_ok_handler(seen)).chat("s", "u", response_format="json")
+
+    assert seen["body"]["format"] == "json"
+    assert seen["body"]["options"] == CHAT_OPTIONS
+
+
+def test_chat_with_overrides_uses_them():
+    seen = {}
+    _client(_ok_handler(seen), timeout=90).chat("s", "u", options=SCAN_CHAT_OPTIONS,
+                                                timeout=SCAN_TIMEOUT)
+
+    assert seen["body"]["options"] == SCAN_CHAT_OPTIONS
+    assert seen["read_timeout"] == SCAN_TIMEOUT
+
+
+def test_timeout_override_appears_in_error():
+    with pytest.raises(OllamaTimeoutError) as error:
+        _client(_too_slow, timeout=90).chat("s", "u", timeout=SCAN_TIMEOUT)
+    assert f"ha tardado más de {SCAN_TIMEOUT} s" in str(error.value)
+
+
+def test_scan_options_keep_cve_options_unchanged():
+    assert CHAT_OPTIONS == {"temperature": 0.2, "num_predict": 400, "num_ctx": 2048}
+    assert SCAN_CHAT_OPTIONS == {"temperature": 0.2, "num_predict": 800, "num_ctx": 4096}
+    assert SCAN_TIMEOUT == 180
 
 
 def test_connection_refused_is_translated():
