@@ -104,6 +104,16 @@
     {% endif %}
   </section>
 
+  <section class="detail-section">
+    <h3>Fase del ataque</h3>
+    {% if attack_phases %}
+      {% with phases = attack_phases %}{% include "partials/attack_badges.html" %}{% endwith %}
+    {% else %}
+      <p class="muted">Sin exploits públicos: no se puede clasificar.</p>
+    {% endif %}
+    <p class="attack-note">Clasificación orientativa por tipo de exploit (MITRE ATT&amp;CK)</p>
+  </section>
+
   {% include "partials/ai_suggestion.html" %}
 
   <section class="detail-section">

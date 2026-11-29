@@ -1,0 +1,16 @@
+{# Etiquetas de fase del ataque (MITRE ATT&CK) de una CVE. Espera la variable «phases»
+   (lista de src/analysis/attack.py). Las URLs salen solo del mapa fijo del código.
+   La fase enlaza a la táctica y el ID pequeño, a la técnica. Sin fases no pinta nada. #}
+{% if phases %}
+  <span class="attack-badges">
+    {% for phase in phases %}
+      <span class="attack-badge attack-{{ phase.key }}">
+        <a class="attack-phase" href="{{ phase.tactic_url }}" target="_blank" rel="noopener noreferrer"
+           title="Táctica {{ phase.tactic_id }} · {{ phase.tactic_name }}">{{ phase.name }}</a>
+        <a class="attack-technique" href="{{ phase.technique_url }}" target="_blank" rel="noopener noreferrer"
+           title="Técnica {{ phase.technique_id }} · {{ phase.technique_name }}">{{ phase.technique_id }}</a>
+        {% if phase.warning %}<span class="attack-warning">⚠ {{ phase.warning }}</span>{% endif %}
+      </span>
+    {% endfor %}
+  </span>
+{% endif %}

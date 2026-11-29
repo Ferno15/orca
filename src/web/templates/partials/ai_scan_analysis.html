@@ -8,6 +8,7 @@
 
   {% if scan_vectors %}
     <p class="muted">Los {{ scan_vectors | length }} vectores más prioritarios del ranking (datos de ORCA, sin IA):</p>
+    <p class="attack-note">Clasificación orientativa por tipo de exploit (MITRE ATT&amp;CK)</p>
     <ol class="ai-vectors">
       {% for vector in scan_vectors %}
         <li class="ai-vector">
@@ -15,6 +16,7 @@
             <span class="mono">{{ vector.cve_id }}</span>
             <span class="score-badge {{ vector.score | score_tier }}">{{ vector.score }}</span>
             <span class="muted">{{ vector.service }}</span>
+            {% with phases = vector.attack_phases %}{% include "partials/attack_badges.html" %}{% endwith %}
           </div>
           {% if vector.description %}<p class="ai-vector-text">{{ vector.description }}</p>{% endif %}
           <ul class="ai-vector-facts">

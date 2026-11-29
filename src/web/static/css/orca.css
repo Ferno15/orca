@@ -529,6 +529,35 @@ input:disabled { cursor: not-allowed; }
 .exploit-remote,
 .exploit-webapps { border-color: var(--high); }
 
+/* --- Fase del ataque (MITRE ATT&CK) --- */
+
+.attack-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.attack-badge {
+  --phase: var(--accent);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--phase);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.attack-badge a { color: var(--text); text-decoration: none; }
+.attack-badge a:hover { color: var(--highlight); text-decoration: underline; }
+.attack-phase { font-weight: 600; }
+.attack-technique { font-family: var(--mono); font-size: 11px; }
+.attack-badge .attack-technique { color: var(--text-muted); }
+.attack-initial-access { --phase: var(--highlight); }
+.attack-privilege-escalation { --phase: var(--high); }
+/* Impacto (DoS): aspecto de advertencia */
+.attack-impact { --phase: var(--medium); border-style: dashed; background: rgba(230, 192, 67, 0.12); }
+.attack-warning { color: var(--medium); font-size: 12px; font-weight: 600; }
+.attack-note { margin: 0 0 8px; color: var(--text-muted); font-size: 12px; }
+.detail-section .attack-badges { margin-bottom: 8px; }
+
 /* --- Pestaña Resumen --- */
 
 .service-grid {

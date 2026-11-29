@@ -36,6 +36,7 @@ from src.analysis.ranking import (
     rank_findings,
     score_finding,
 )
+from src.analysis.attack import attack_phases, phases_for_types
 from src.analysis.diff import compare_scans
 from src.analysis.status import DISMISSED_STATUSES, STATUSES
 from src.analysis.summary import summarize_services
@@ -265,7 +266,9 @@ def _ranking_data(db, scan_id, service="", status="", include_dismissed=False):
             continue
         rows.append(dict(item, position=position,
                          kev_ransomware=ransomware.get(item["finding_id"]),
-                         dismissed=item["status"] in DISMISSED_STATUSES))
+                         dismissed=item["status"] in DISMISSED_STATUSES,
+                         # Fase del ataque (MITRE ATT&CK), solo para mostrar
+                         attack_phases=attack_phases(db.get_exploits(item["finding_id"]))))
 
     return {
         "rows": rows,
@@ -408,9 +411,16 @@ def _ai_scan_context(db, project_id, scan_id, ai_client, error=None):
     # (partials/ai_scan_analysis.html): los vectores (datos de ORCA, sin IA, recalculados
     # cada vez) y el último razonamiento guardado de la IA
     suggestion = latest_scan_suggestion(db, scan_id)
+    # La fase del ataque se añade aquí, solo para la interfaz: el mensaje para la IA se
+    # construye aparte (build_scan_message) y no la incluye
+    vectors = [
+        dict(vector, attack_phases=phases_for_types(
+            exploit_type for exploit_type, _ in vector["exploits_by_type"]))
+        for vector in scan_vectors(db, scan_id)
+    ]
     return {
         "scan_ai_section": True,
-        "scan_vectors": scan_vectors(db, scan_id),
+        "scan_vectors": vectors,
         "scan_ai_suggestion": suggestion,
         "scan_ai_analysis": stored_scan_analysis(suggestion),
         "scan_ai_model": ai_client.model,
@@ -450,6 +460,7 @@ def _detail_context(db, project, finding, form=None, saved=False, ai_client=None
         "finding": finding,
         "exploits": exploits,
         "best_exploit_type": best_exploit_type,
+        "attack_phases": attack_phases(exploits),
         "score": result["score"],
         "summary": result["summary"],
         "breakdown": breakdown,
