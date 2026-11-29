@@ -4,7 +4,7 @@ import httpx
 
 # Valores por defecto (create_app los sustituye por los de las variables de entorno)
 DEFAULT_URL = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "llama3.2:3b"
+DEFAULT_MODEL = "qwen2.5:7b"
 DEFAULT_TIMEOUT = 120
 
 # Tiempo máximo para comprobar el estado (página "Fuentes de datos") y para conectar

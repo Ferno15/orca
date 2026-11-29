@@ -204,5 +204,5 @@ def test_ollama_default_settings(tmp_path, monkeypatch):
     client = create_app(tmp_path / "orca.db").state.ai_client
 
     assert client.url == "http://127.0.0.1:11434"
-    assert client.model == "llama3.2:3b"
+    assert client.model == "qwen2.5:7b"
     assert client.timeout == 120

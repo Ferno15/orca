@@ -199,3 +199,8 @@ def test_status_timeout_does_not_raise():
 
     assert status["available"] is False
     assert f"no ha respondido en {STATUS_TIMEOUT} s" in status["reason"]
+
+
+def test_default_model_is_qwen():
+    # Sin indicar modelo (ni ORCA_OLLAMA_MODEL), el cliente usa qwen2.5:7b
+    assert OllamaClient().model == "qwen2.5:7b"

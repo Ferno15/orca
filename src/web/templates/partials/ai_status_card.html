@@ -3,7 +3,7 @@
 <article id="source-ai" class="card source-card{% if not ai_status.available %} is-stale{% endif %}">
   <header class="card-header">
     <h2 class="card-title">IA local (Ollama)</h2>
-    <p class="card-description">Modelo local que sugiere cómo verificar cada CVE. Se configura con las variables ORCA_OLLAMA_URL, ORCA_OLLAMA_MODEL y ORCA_OLLAMA_TIMEOUT.</p>
+    <p class="card-description">Modelo local que analiza los vectores de ataque del objetivo y sugiere cómo verificar cada CVE. Se configura con las variables ORCA_OLLAMA_URL, ORCA_OLLAMA_MODEL y ORCA_OLLAMA_TIMEOUT.</p>
   </header>
 
   {% if ai_status.available %}
