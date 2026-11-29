@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.web_client import secure_client
 
 from src.db.database import Database
 from src.web.app import create_app
@@ -33,7 +33,7 @@ def _make_client(paths, runner):
     # Cliente de pruebas con la aplicación configurada para no lanzar Nmap
     app = create_app(paths["db"], data_dir=paths["data"], scans_dir=paths["scans"],
                      nmap_runner=runner)
-    return TestClient(app)
+    return secure_client(app)
 
 
 def _add_project(db_path):

@@ -1,5 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
+from tests.web_client import secure_client
 
 from src.db.database import Database
 from src.web.app import create_app
@@ -14,7 +14,7 @@ def db_path(tmp_path):
 @pytest.fixture
 def client(db_path):
     # Cliente de pruebas sobre la aplicación con la base de datos temporal
-    return TestClient(create_app(db_path))
+    return secure_client(create_app(db_path))
 
 
 def _project_names(db_path):

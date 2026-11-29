@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.web_client import secure_client
 
 from src.db.database import Database
 from src.enrichment.epss import enrich_epss
@@ -68,7 +68,7 @@ def setup(tmp_path):
         db.close()
 
     return {
-        "client": TestClient(app),
+        "client": secure_client(app),
         "db_path": db_path,
         "project_id": project_id,
         "scan_id": scan_id,

@@ -4,7 +4,7 @@ import urllib.error
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.web_client import secure_client
 
 from src.db.database import Database
 from src.enrichment import sources
@@ -33,7 +33,7 @@ def env(tmp_path):
     # Cliente de IA falso: la página de fuentes comprueba Ollama y no debe llamar al real
     app = create_app(db_path, data_dir=data_dir, scans_dir=tmp_path / "scans",
                      ai_client=FakeAIClient())
-    return {"client": TestClient(app), "db_path": db_path, "data_dir": data_dir}
+    return {"client": secure_client(app), "db_path": db_path, "data_dir": data_dir}
 
 
 def _add_project(env, name="Laboratorio"):

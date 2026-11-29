@@ -1,5 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
+from tests.web_client import secure_client
 
 from src.db.database import Database
 from src.web.app import create_app
@@ -48,7 +48,7 @@ def setup(tmp_path):
     finally:
         db.close()
 
-    return {"client": TestClient(app), "project_id": project_id, "old": old, "new": new,
+    return {"client": secure_client(app), "project_id": project_id, "old": old, "new": new,
             "other_scan": other_scan}
 
 

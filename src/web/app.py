@@ -46,6 +46,13 @@ from src.pipeline import refresh_scan_intelligence
 from src.scanning.nmap_runner import LEVELS, run_nmap
 from src.scanning.targets import validate_target
 from src.web.jobs import DEFAULT_SCANS_DIR, ScanInProgressError, ScanJobs
+from src.web.security import (
+    DEFAULT_ALLOWED_HOSTS,
+    CSRFMiddleware,
+    SecurityHeadersMiddleware,
+    SpanishTrustedHostMiddleware,
+    new_csrf_token,
+)
 
 WEB_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = WEB_DIR / "templates"
@@ -546,10 +553,12 @@ def _ai_status(ai_client):
 
 
 def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runner=None,
-               ai_client=None):
+               ai_client=None, allowed_hosts=DEFAULT_ALLOWED_HOSTS):
     # Crea la aplicación sobre la base de datos indicada (y la inicializa).
     # data_dir, scans_dir, nmap_runner y ai_client son para los tests: en uso normal,
     # None (rutas por defecto, Nmap real y Ollama según las variables de entorno).
+    # allowed_hosts: nombres aceptados en la cabecera Host (contra DNS rebinding); el
+    # valor por defecto, solo 127.0.0.1 y localhost, es el de producción.
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db = Database(db_path)
@@ -567,6 +576,16 @@ def create_app(db_path=DEFAULT_DB_PATH, data_dir=None, scans_dir=None, nmap_runn
     app.state.ai_client = ai_client or _ai_client_from_env()
     # Servidor de uvicorn (lo guarda __main__.py); None en los tests
     app.state.server = None
+    # Token CSRF de esta instancia: base.html lo entrega a HTMX (hx-headers) y
+    # CSRFMiddleware lo exige en cada POST/PUT/PATCH/DELETE
+    app.state.csrf_token = new_csrf_token()
+
+    # Bastionado (src/web/security.py). El último que se añade es el más externo:
+    # cabeceras de seguridad -> Host permitido -> origen y token CSRF -> rutas
+    app.add_middleware(CSRFMiddleware, token=app.state.csrf_token)
+    app.add_middleware(SpanishTrustedHostMiddleware, allowed_hosts=allowed_hosts)
+    app.add_middleware(SecurityHeadersMiddleware)
+
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     def render_projects(request, db, form=None, status_code=200):

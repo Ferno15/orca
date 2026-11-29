@@ -13,7 +13,10 @@
   <link rel="stylesheet" href="/static/css/orca.css">
   <script src="/static/js/htmx.min.js" defer></script>
 </head>
-<body>
+{# Token CSRF de la instancia: HTMX lo envía en la cabecera X-CSRF-Token de todas sus
+   peticiones. JSON plano (sin "js:"), para no necesitar eval y ser compatible con una
+   CSP futura; tojson escapa las comillas simples, así que es seguro en el atributo. #}
+<body hx-headers='{{ {"X-CSRF-Token": request.app.state.csrf_token} | tojson }}'>
   <header class="topbar">
     <a class="brand" href="/">
       <img class="brand-emblem" src="/static/img/orca-emblem.png" width="38" height="38"

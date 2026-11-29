@@ -4,7 +4,7 @@ import json
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
+from tests.web_client import secure_client
 
 from src.ai.ollama import OllamaClient, OllamaTimeoutError
 from src.db.database import Database
@@ -67,7 +67,7 @@ def make_env(tmp_path):
             db.close()
         base = f"/projects/{project_id}/scans/{scan_id}"
         return {
-            "client": TestClient(app),
+            "client": secure_client(app),
             "db_path": db_path,
             "project_id": project_id,
             "scan_id": scan_id,
