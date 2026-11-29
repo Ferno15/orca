@@ -101,7 +101,7 @@ def test_timeout_override_appears_in_error():
 
 
 def test_scan_options_keep_cve_options_unchanged():
-    assert CHAT_OPTIONS == {"temperature": 0.2, "num_predict": 400, "num_ctx": 2048}
+    assert CHAT_OPTIONS == {"temperature": 0.2, "num_predict": 400, "num_ctx": 4096}
     assert SCAN_CHAT_OPTIONS == {"temperature": 0.2, "num_predict": 800, "num_ctx": 4096}
     assert SCAN_TIMEOUT == 180
 

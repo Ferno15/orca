@@ -1,4 +1,13 @@
-from src.ai.prompt import FIELD_MAX_LENGTH, SYSTEM_PROMPT, build_cve_message, clean_field
+import hashlib
+
+from src.ai.ollama import CHAT_OPTIONS
+from src.ai.prompt import (
+    FIELD_MAX_LENGTH,
+    SYSTEM_PROMPT,
+    SYSTEM_PROMPT_SCAN,
+    build_cve_message,
+    clean_field,
+)
 from src.analysis.ranking import score_finding
 
 
@@ -41,7 +50,7 @@ def test_message_contains_finding_data():
             "información adicional: Ubuntu Linux; protocol 2.0") in lines
     assert "CVSS: 5.9 (severidad media)" in lines
     assert "KEV (CISA): sí (fecha de alta 2021-12-01; usado en ransomware: sí)" in lines
-    assert "EPSS: probabilidad 89.8 %, percentil 99.7 %" in lines
+    assert "EPSS: probabilidad 89.8 % (muy alta), percentil 99.7 %" in lines
     assert "Exploits públicos (Exploit-DB):" in lines
     assert ("- EDB-ID 40136: OpenSSH 7.2p2 - Username Enumeration, tipo remote, "
             "verificado") in lines
@@ -133,3 +142,67 @@ def test_system_prompt_is_fixed():
     for section in ("1. ¿Falso positivo?:", "2. Cómo confirmarla:",
                     "3. Riesgo de probarla:", "4. Prioridad (alta, media o baja) y por qué:"):
         assert f"\n{section}" in SYSTEM_PROMPT
+
+
+def test_system_prompt_forbids_generic_scanners():
+    # "Cómo confirmarla" no puede remitir a escáneres genéricos: ORCA ya ha escaneado
+    assert "PROHIBIDO recomendar escáneres genéricos" in SYSTEM_PROMPT
+    for scanner in ("Nessus", "OpenVAS", "Nmap con vulners"):
+        assert scanner in SYSTEM_PROMPT
+
+
+def test_system_prompt_avoids_flat_no_on_false_positive():
+    # "¿Falso positivo?" solo admite respuestas matizadas (detección por versión)
+    for answer in ('"Posible"', '"Poco probable"', '"No se puede saber"'):
+        assert answer in SYSTEM_PROMPT
+    assert 'Nunca respondas un "No" rotundo' in SYSTEM_PROMPT
+    assert "backporting" in SYSTEM_PROMPT
+
+
+def test_system_prompt_has_anti_invention_rules():
+    assert "REGLAS ESTRICTAS CONTRA LA INVENCIÓN" in SYSTEM_PROMPT
+    assert '"No consta en los datos"' in SYSTEM_PROMPT
+    # El riesgo se basa solo en el tipo de exploit
+    for exploit_type in ("remote", "webapps", "local", "dos"):
+        assert exploit_type in SYSTEM_PROMPT
+
+
+def test_message_includes_epss_label():
+    # Junto a la probabilidad va la etiqueta de epss_label (igual que en el análisis)
+    cases = {0.89814: "muy alta", 0.2: "alta", 0.05: "media", 0.001: "baja"}
+    for epss, label in cases.items():
+        message = build_cve_message(_finding(epss=epss, epss_percentile=None), [])
+        line = next(line for line in message.splitlines() if line.startswith("EPSS"))
+        assert line.endswith(f"% ({label})")
+
+
+def test_chat_options_have_larger_context():
+    # El prompt por CVE es más largo: 4096 para no recortar el mensaje system
+    assert CHAT_OPTIONS["num_ctx"] == 4096
+    assert CHAT_OPTIONS["temperature"] == 0.2
+    assert CHAT_OPTIONS["num_predict"] == 400
+
+
+def test_scan_system_prompt_unchanged():
+    # Los cambios del prompt por CVE no tocan el del análisis del objetivo
+    digest = hashlib.sha256(SYSTEM_PROMPT_SCAN.encode("utf-8")).hexdigest()
+    assert digest == "03715979d4b34ed52261629ae54a0ac22a709efdd9acce74c5b836a784d76d8b"
+
+
+def test_false_positive_reason_excludes_risk_data():
+    # El motivo del falso positivo solo depende de cómo se detectó (versión y distribución);
+    # KEV, EPSS, CVSS, la puntuación y los exploits no sirven como motivo
+    assert "El motivo solo puede basarse en CÓMO se detectó" in SYSTEM_PROMPT
+    assert ("KEV, EPSS, CVSS, la puntuación de ORCA y los exploits NO indican si es un "
+            "falso positivo") in SYSTEM_PROMPT
+    assert "Si no consta ninguna distribución" in SYSTEM_PROMPT
+
+
+def test_system_prompt_requires_repeating_titles():
+    # Cada apartado debe empezar con su número y su título exactos
+    assert "Cada apartado empieza repitiendo su número y su título exactos" in SYSTEM_PROMPT
+    for title in ("1. ¿Falso positivo?:", "2. Cómo confirmarla:",
+                  "3. Riesgo de probarla:", "4. Prioridad (alta, media o baja) y por qué:"):
+        # Una vez en la lista exigida y otra como encabezado del apartado
+        assert f'"{title}"' in SYSTEM_PROMPT
+        assert f"\n{title}" in SYSTEM_PROMPT

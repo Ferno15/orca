@@ -11,7 +11,7 @@ DEFAULT_TIMEOUT = 120
 STATUS_TIMEOUT = 3
 
 # Opciones de generación: respuestas cortas y poco creativas
-CHAT_OPTIONS = {"temperature": 0.2, "num_predict": 400, "num_ctx": 2048}
+CHAT_OPTIONS = {"temperature": 0.2, "num_predict": 400, "num_ctx": 4096}
 
 # Análisis del objetivo (escaneo): la IA solo devuelve un JSON corto, pero el mensaje
 # system es largo, así que necesita más contexto que el de CVE (con 2048 Ollama
